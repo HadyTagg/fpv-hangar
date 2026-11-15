@@ -35,3 +35,19 @@ for(let amount=1;amount<25;amount++){
  assert.deepEqual(totals,categoryAmounts(p));
 }
 console.log('Migration, refunds, penny rounding, category merging, inventory independence, exports and retry checks passed');
+
+// Migrated purchases may retain old line labels. Only current report allocations count.
+const {categoryUsage,financialView,purchasesUsingCategory}=await import('../lib/organisation.mjs');
+let cleaned=upgradeOrganisation(emptyHangar());
+cleaned.categoryWorkflowRevision=1;
+cleaned.purchases=[{id:'stale',date:'',shipping:0,discount:0,refunds:[],lines:[{name:'Old battery bundle',qty:1,unit:500,category:'Batteries',reportingCategory:'Batteries'}],categoryAllocations:[{category:'Repairs',amount:500}]}];
+assert.equal(categoryUsage(financialView(cleaned),'Batteries').purchases,0);
+assert.equal(categoryUsage(financialView(cleaned),'Repairs').purchases,1);
+assert.equal(purchasesUsingCategory(cleaned,'Repairs')[0].id,'stale');
+cleaned=apply(cleaned,{type:'category',scope:'spending',action:'delete',id:cleaned.spendingCategoryCatalog.find(c=>c.name==='Batteries').id});
+assert.deepEqual(categoryAmounts(cleaned.purchases[0]),{Repairs:500});
+assert.equal(cleaned.purchases[0].lines[0].category,'Batteries');
+const legacy={purchases:[{lines:[{name:'battery',category:'Batteries',qty:1,unit:500}],categoryOverride:'Other',shipping:0,discount:0,refunds:[]}],items:[]};
+assert.equal(categoryUsage(legacy,'Batteries').purchases,0);
+assert.equal(categoryUsage(legacy,'Other').purchases,1);
+console.log('Current association counts and deletion of unused legacy categories passed');
