@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {emptyHangar,categoryAmounts,spendingReport,gross} from '../lib/spending.mjs';
+import {upgradeOrganisation,changeCategory} from '../lib/organisation.mjs';
+import {migrateCategories,refundShares,validateCategorySpending} from '../lib/category-spending.mjs';
+import {apply,exportRows} from '../lib/domain.mjs';
+let s=upgradeOrganisation(emptyHangar());
+s.projects=[{id:'build',name:'Build'}];
+s.items=[{id:'motor',name:'Motor',category:'Electronics',assignment:{type:'project',id:'build'},available:1,availableUsed:0,consumed:0,removed:0,installed:{},compatible:[]}];
+s.purchases=[{id:'p',date:'2026-11-15',supplier:'Test',reference:'',notes:'',shipping:1,discount:0,aircraft:'build',lines:[{name:'Bundle',category:'Other',reportingCategory:'Other',qty:1,unit:9999,relatedItems:['motor']}],refunds:[{id:'r',date:'2026-11-15',amount:1,returns:{}}],allocations:[{target:'build',amount:6000}]}];
+const original=structuredClone(s);
+assert.throws(()=>migrateCategories(structuredClone(s),{confirmed:true,purchases:{}}));
+s=apply(s,{type:'migrateCategories',confirmed:true,purchases:{p:{source:'assignments',mapping:{build:'Seeker3','':'Tools'}}},reservations:{build:'$shared'}});
+assert.deepEqual(categoryAmounts(s.purchases[0]),{Seeker3:6000,Tools:4000});
+assert.equal(s.items[0].assignment.type,'shared');
+assert.deepEqual(s.categoryMigrationOriginal.purchases,original.purchases);
+assert.equal(gross(s.purchases[0]),10000);
+assert.equal(spendingReport(s).reduce((n,e)=>n+e.value,0),9999);
+s=apply(s,{type:'refund',id:'p',value:{id:'r2',date:'2026-11-15',amount:3999,returns:{},categoryAllocations:[{category:'Tools',amount:3999}]}});
+s=apply(s,{type:'refund',id:'p',value:{id:'r3',date:'2026-11-15',amount:6000,returns:{}}});
+assert.equal(spendingReport(s).reduce((n,e)=>n+e.value,0),0);
+assert.equal(spendingReport(s,{category:'Tools'}).reduce((n,e)=>n+e.value,0),0);
+assert.equal(spendingReport(s,{category:'Seeker3'}).reduce((n,e)=>n+e.value,0),0);
+const tools=s.spendingCategoryCatalog.find(c=>c.name==='Tools'),seeker=s.spendingCategoryCatalog.find(c=>c.name==='Seeker3');
+changeCategory(s,{scope:'spending',action:'delete',id:tools.id,reassignId:seeker.id});
+validateCategorySpending(s);
+assert.equal(s.purchases[0].categoryAllocations.length,1);
+assert.equal(s.items[0].category,'Electronics');
+assert.ok(exportRows(s,'purchases')[0].includes('Category allocations GBP'));
+const repeat=structuredClone(s);
+migrateCategories(s,{confirmed:true});
+assert.deepEqual(s,repeat);
+for(let amount=1;amount<25;amount++){
+ const p={lines:[{qty:1,unit:amount}],shipping:0,discount:0,categoryAllocations:[{category:'A',amount:Math.floor(amount/2)},{category:'B',amount:amount-Math.floor(amount/2)}],refunds:Array.from({length:amount},(_,i)=>({amount:1}))};
+ const totals=refundShares(p).reduce((out,row)=>({A:out.A+row.A,B:out.B+row.B}),{A:0,B:0});
+ assert.deepEqual(totals,categoryAmounts(p));
+}
+console.log('Migration, refunds, penny rounding, category merging, inventory independence, exports and retry checks passed');
