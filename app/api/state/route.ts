@@ -1,3 +1,4 @@
+import {upgradeOrganisation} from '../../../lib/organisation.mjs';
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { emptyHangar, upgradeSpending } from '../../../lib/spending.mjs';
@@ -38,12 +39,12 @@ async function row(owner: string) {
  let current = await select.first<{ data: string; revision: number }>();
  if (!current) {
   await db.prepare('INSERT OR IGNORE INTO hangars (owner,data,revision) VALUES (?,?,0)')
-   .bind(owner, JSON.stringify(emptyHangar())).run();
+   .bind(owner, JSON.stringify(upgradeOrganisation(emptyHangar()))).run();
   current = await select.first<{ data: string; revision: number }>();
  }
  for (let attempt = 0; current && attempt < 4; attempt++) {
   const before = JSON.parse(current.data);
-  const data = upgradeSpending(cleanInventory(reconcile(before)));
+  const data = upgradeOrganisation(upgradeSpending(cleanInventory(reconcile(before))));
   if (data === before) return { data, revision: current.revision };
   if (!before.inventoryCleanupRevision) delete data.undoId;
   if (await save(owner, current.revision, data, crypto.randomUUID())) {
@@ -86,9 +87,9 @@ export async function POST(request: Request) {
    const snapshot = await env.DB!.prepare('SELECT data FROM hangar_revisions WHERE owner=? AND id=?')
     .bind(owner, undoId).first<string>('data');
    if (!snapshot) return json({ error: 'The previous action is unavailable.' }, 409);
-   next = upgradeSpending(cleanInventory(validate(JSON.parse(snapshot))));
+   next = upgradeOrganisation(upgradeSpending(cleanInventory(validate(JSON.parse(snapshot)))));
   } else {
-   next = upgradeSpending(apply(current.data, command));
+   next = upgradeOrganisation(upgradeSpending(apply(current.data, command)));
    snapshotId = crypto.randomUUID();
    next.undoId = snapshotId;
    next.inventoryCleanupRevision = current.data.inventoryCleanupRevision;
