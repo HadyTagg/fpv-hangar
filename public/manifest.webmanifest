@@ -1,1 +1,15 @@
-{"name":"FPV Hangar","short_name":"Hangar","start_url":"/","display":"standalone","background_color":"#101416","theme_color":"#101416","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "id": "/",
+  "name": "FPV Hangar",
+  "short_name": "FPV Hangar",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101416",
+  "theme_color": "#101416",
+  "icons": [
+    { "src": "/hangar-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/hangar-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/hangar-icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
