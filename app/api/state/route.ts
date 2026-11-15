@@ -1,5 +1,5 @@
 import {recordStockHistory} from '../../../lib/stock.mjs';
-import {currentRow,readState,saveState,body,verifyAssets} from '../../../lib/storage';
+import {readState,saveState,body} from '../../../lib/storage';
 import {upgradeOrganisation} from '../../../lib/organisation.mjs';
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
@@ -49,8 +49,12 @@ export async function row(owner: string) {
 export async function GET() {
  const user = await identity();
  if (!user) return json({ error: 'Sign in to open your hangar' }, 401);
- const { data, revision } = await row(user.userId);
- return stateResponse(data, revision);
+ try {
+  const { data, revision } = await row(user.userId);
+  return stateResponse(data, revision);
+ } catch (error) {
+  return json({error:error instanceof Error?error.message:'Unable to load your hangar. Please retry.'},503);
+ }
 }
 
 export async function POST(request: Request) {
@@ -88,7 +92,6 @@ export async function POST(request: Request) {
    next.inventoryCleanupRevision = current.data.inventoryCleanupRevision;
   }
 
-  await verifyAssets(owner,next);
   if (!await save(owner, revision, next, snapshotId)) {
    return json({ error: 'Concurrent change detected. Reload and try again.' }, 409);
   }

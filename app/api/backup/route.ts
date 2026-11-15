@@ -1,6 +1,6 @@
 import {identity,json,row} from '../state/route';
-import {db,bucket,prefix,assetKey,readState,saveState,body,verifyAssets} from '../../../lib/storage';
-import {LIMITS,bytes,sha,canonical,summary,photoRefs,validatePhoto,validateBackupState} from '../../../lib/backup.mjs';
+import {db,bucket,prefix,assetKey,readState,saveState,body} from '../../../lib/storage';
+import {LIMITS,bytes,sha,canonical,summary,validatePhoto,validateBackupState,validateManifest} from '../../../lib/backup.mjs';
 export const dynamic='force-dynamic';
 const validId=(id:string)=>/^[a-zA-Z0-9-]{16,80}$/.test(id);
 async function sessionKey(owner:string,id:string){if(!validId(id))throw Error('Invalid restore session');return (await prefix(owner))+'restores/'+id;}
@@ -12,10 +12,7 @@ export async function POST(request:Request){const u=await identity();if(!u)retur
   // Opportunistically discard only expired temporary uploads; never recovery states/photos.
   try{const listing=await bucket().list({prefix:(await prefix(u.userId))+'restores/',limit:1000});const expired=listing.objects.filter(o=>o.uploaded.getTime()<Date.now()-86400000).map(o=>o.key);if(expired.length)await bucket().delete(expired);}catch{console.warn('Temporary upload cleanup deferred.');}
 
-  const m=input.manifest,{checksum,...unsigned}=m;if(m.format!=='fpv-hangar'||m.formatVersion!==2||await sha(JSON.stringify(unsigned))!==checksum)throw Error('Backup manifest integrity check failed');
-  validateBackupState(m.data);if(bytes(JSON.stringify(m.data))>LIMITS.records)throw Error('Records exceed the 1.5 MB limit');
-  if(JSON.stringify(photoRefs(m.data))!==JSON.stringify(Object.keys(m.assets).sort()))throw Error('Photo manifest does not match records');let size=bytes(JSON.stringify(m));for(const[h,n]of Object.entries(m.assets)){if(!/^[a-f0-9]{64}$/.test(h)||!Number.isSafeInteger(n)||Number(n)<=0||Number(n)>LIMITS.asset)throw Error('Invalid photo size');size+=Number(n);}if(size>LIMITS.file)throw Error('Backup exceeds 64 MB');
-  if(JSON.stringify(summary(m.data))!==JSON.stringify(m.summary))throw Error('Record totals failed verification');
+  const m=await validateManifest(input.manifest);
   const current=await row(u.userId);if(current.revision!==input.revision)return json({error:'Another window changed your hangar. Reload and review the preview again.'},409);
   const old=await bucket().get(key);if(old){const existing:any=await old.json();if(existing.manifest.checksum!==m.checksum||existing.revision!==input.revision)throw Error('Restore session mismatch; choose the backup again');}else await bucket().put(key,JSON.stringify({manifest:m,revision:input.revision,expires:Date.now()+86400000}));
   return json({ready:true});
@@ -33,7 +30,7 @@ export async function POST(request:Request){const u=await identity();if(!u)retur
   let value='';for(let i=0;i<Math.ceil(Number(n)/LIMITS.chunk);i++){const c=await bucket().get(key+'/'+h+'/'+i);if(!c)throw Error('Upload was interrupted. Press Retry restore to send the missing data.');value+=await c.text();}
   validatePhoto(value);if(bytes(value)!==n||await sha(value)!==h)throw Error('Photo integrity check failed. Retry with the original backup.');await bucket().put(await assetKey(u.userId,h),value);
  }
- const next=session.manifest.data;validateBackupState(next);await verifyAssets(u.userId,next);if(JSON.stringify(summary(next))!==JSON.stringify(session.manifest.summary))throw Error('Totals changed during validation');
+ const next=session.manifest.data;validateBackupState(next);if(JSON.stringify(summary(next))!==JSON.stringify(session.manifest.summary))throw Error('Totals changed during validation');
  // Compare data, not the backup creation timestamp, to avoid reapplying the same state.
  const compare=(s:any)=>{const {undoId,...rest}=s;return canonical(rest);};if(await sha(compare(next))===await sha(compare(current.data)))return json({error:'This backup already matches your current records. No restoration is needed.'},409);
  const recoveryId=crypto.randomUUID();delete next.undoId;

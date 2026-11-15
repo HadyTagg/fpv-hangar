@@ -151,3 +151,7 @@ Purchase lines can receive New or Used units into an existing item or create a n
 Inventory filters separate Compatibility from reservations and match New/Used against available quantities only. Item History records before/after stock snapshots for new movements, including undo, and is included in complete backups. History is never truncated; existing record-size budgets still apply. No historical movements are invented.
 
 Verification: 52 domain/backup/stock tests passed, plus TypeScript checking. Isolated browser QA received four New motors into an existing mixed-condition item, verified £20 expenditure and six available units, reloaded to confirm persistence, filtered Compatibility, and inspected History at desktop and 412px phone width. No live records were changed.
+
+## Implementation review
+
+See [15 November 2026 review](docs/REVIEW-2026-11-15.md) for verified fixes, coverage, regression checks, performance measurements and deployment limitations.

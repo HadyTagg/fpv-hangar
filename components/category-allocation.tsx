@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {CategorySelect,AssignmentSelect} from './organisation';
-import {financialView,SHARED,UNALLOCATED} from '../lib/organisation.mjs';
+import {financialView,defaultSpendingCategory,SHARED,UNALLOCATED} from '../lib/organisation.mjs';
 import {categoryAmounts,gross,balance} from '../lib/spending.mjs';
 import {categoryBalance,migrationRows} from '../lib/category-spending.mjs';
 import {money} from '../lib/domain.mjs';
@@ -15,8 +15,8 @@ export function CategoryAllocation({s,rows,onChange,total,onCreate,busy}:any){
  <CategorySelect s={financialView(s)} value={row.category} label={'Category '+(index+1)} onCreate={onCreate} busy={busy} onChange={(category:string)=>onChange(rows.map((r:any,i:number)=>i===index?{...r,category}:r))}/>
  <label>Amount (£)<input type="number" min="0" step=".01" required value={row.amount/100} onChange={e=>onChange(rows.map((r:any,i:number)=>i===index?{...r,amount:Math.round(Number(e.target.value)*100)}:r))}/><button type="button" onClick={()=>onChange(rows.filter((_:any,i:number)=>i!==index))}>Remove</button></label>
  </div>)}
- <label className="check"><input type="checkbox" checked={split} onChange={e=>{Split(e.target.checked);if(!e.target.checked)onChange([{category:rows[0]?.category||'Unallocated',amount:total}]);}}/> Split between categories</label>
- {split&&<><button type="button" onClick={()=>onChange([...rows,{category:'Unallocated',amount:Math.max(0,total-sum)}])}>Add category / remainder</button><p role="status">Remaining {money(total-sum)}</p></>}
+ <label className="check"><input type="checkbox" checked={split} onChange={e=>{Split(e.target.checked);if(!e.target.checked)onChange([{category:rows[0]?.category||defaultSpendingCategory(s),amount:total}]);}}/> Split between categories</label>
+ {split&&<><button type="button" onClick={()=>onChange([...rows,{category:defaultSpendingCategory(s),amount:Math.max(0,total-sum)}])}>Add category / remainder</button><p role="status">Remaining {money(total-sum)}</p></>}
  </section>;
 }
 export function RefundCategories({p,value,onChange}:any){
