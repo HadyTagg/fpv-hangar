@@ -23,20 +23,57 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,ini
  const purchases=s.purchases.filter((p:any)=>events.some((e:any)=>e.p.id===p.id)&&[p.supplier,p.reference,p.notes,...p.lines.map((l:any)=>l.name)].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a:any,b:any)=>sort==='price-desc'?net(b)-net(a):sort==='price-asc'?net(a)-net(b):sort==='retailer'?(a.supplier||'').localeCompare(b.supplier||''):sort==='category'?purchaseCategory(a).localeCompare(purchaseCategory(b)):sort==='aircraft'?targetName(a).localeCompare(targetName(b)):sort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
  const p=s.purchases.find((p:any)=>p.id===selected);
  const row=(p:any)=><button key={p.id} className="row" onClick={()=>{onSelect(p.id);Confirm(false)}}><span className="square"><Receipt size={18}/></span><span className="grow"><strong>{p.lines[0].name}{p.lines.length>1?` + ${p.lines.length-1} more`:''}</strong><small>{date(p.date)} · {p.supplier||'Retailer not recorded'} · {purchaseCategory(p)}</small></span><b>{money(net(p))}</b><ChevronRight size={16}/></button>;
+ const refundAmounts=p ? refundShares(p) : [];
  if(p)return <>
   <button className="text-button" onClick={()=>onSelect('')}><ArrowLeft size={16}/> All purchases</button>
   <div className="purchase-heading"><div><span className="eyebrow">{purchaseCategory(p)}</span><h2>{p.lines[0].name}</h2><p>{date(p.date)} · {p.supplier||'Retailer not recorded'}{p.reference?' · '+p.reference:''}</p></div><b>{money(net(p))}</b></div>
   {p.lines.map((l:any,j:number)=><div className="row" key={j}><span className="grow"><strong>{l.name}</strong><small>{p.priceMode==='combined'?'Combined price':`${l.qty} × ${money(l.unit)}`}</small></span><b>{money(l.qty*l.unit)}</b></div>)}
   <div className="analytics space-top"><section className="panel"><h2>Linked inventory</h2>{linkedItems(p).map((id:string)=><p key={id}>{s.items.find((i:any)=>i.id===id)?.name}</p>)}{!linkedItems(p).length&&<p className="muted">No inventory linked yet. Edit this purchase to connect items at any time.</p>}{p.priceMode==='combined'&&<small>One price covers this purchase. Individual item prices are not assigned.</small>}</section><section className="panel"><h2>Spending categories</h2>{Object.entries(categoryAmounts(p)).map(([name,amount]:any)=><p className="cost-row" key={name}><span>{name}</span><b>{money(amount)}</b></p>)}</section></div>
-  <div className="totals"><p>Delivery <b>{money(p.shipping)}</b></p><p>Discount <b>−{money(p.discount)}</b></p><p>Purchase total <b>{money(total(p))}</b></p>{p.refunds.map((r:any,index:number)=><div key={r.id}><p>Refund · {date(r.date)} <b>−{money(r.amount)}</b></p><small>{Object.entries(refundShares(p)[index]).filter(([,amount])=>Number(amount)>0).map(([name,amount])=>name+' '+money(amount)).join(' · ')}</small></div>)}<p>Total spent <b>{money(net(p))}</b></p></div><p className="pre">{p.notes}</p>
+  <section className="panel purchase-summary" aria-labelledby="purchase-summary-heading">
+   <h2 id="purchase-summary-heading">Payment summary</h2>
+   <dl>
+    <div><dt>Delivery</dt><dd>{money(p.shipping)}</dd></div>
+    <div><dt>Discount</dt><dd>{p.discount ? '−' : ''}{money(p.discount)}</dd></div>
+    <div><dt>Purchase total</dt><dd>{money(total(p))}</dd></div>
+    {p.refunds.map((refund:any,index:number)=><div className="purchase-refund" key={refund.id}>
+     <dt>Refund <small>{date(refund.date)}</small></dt>
+     <dd>−{money(refund.amount)}</dd>
+     <dd className="refund-categories">{Object.entries(refundAmounts[index])
+      .filter(([,amount])=>Number(amount)>0)
+      .map(([name,amount])=><span key={name}>{name} <b>{money(amount)}</b></span>)}</dd>
+    </div>)}
+    <div className="purchase-net"><dt>Net spent</dt><dd>{money(net(p))}</dd></div>
+   </dl>
+  </section><p className="pre">{p.notes}</p>
   <div className="buttons"><button onClick={()=>onEdit(p)}>Edit purchase</button><button onClick={()=>onRefund(p)}>Refund / return</button><button onClick={()=>Confirm(true)}>Delete purchase</button></div>
   {confirm&&<div className="delete-confirm"><h3>Delete this purchase?</h3><p>This removes {money(net(p))} from spending and removes its refund records. Inventory quantities and installation history stay as they are. You can undo this action.</p><div className="buttons"><button onClick={()=>Confirm(false)}>Keep purchase</button><button className="danger" onClick={()=>onDelete(p)}>Delete purchase</button></div></div>}
  </>;
- const groups=categoryNames(financialView(s)).map(name=>({name,value:sum(spendingReport(s,{from,to,category:name}))})).filter(g=>spendingReport(s,{from,to,category:g.name}).length>0).sort((a,b)=>b.value-a.value);
+ const groups=categoryNames(financialView(s)).flatMap(name=>{
+  const entries=spendingReport(s,{from,to,category:name});
+  if (!entries.length) return [];
+  return [{
+   name,
+   value:sum(entries),
+   gross:sum(entries.filter(entry=>!entry.refund)),
+   refunds:Math.abs(sum(entries.filter(entry=>entry.refund))),
+  }];
+ }).sort((a,b)=>b.value-a.value);
  return <>
   <div className="spending-metrics"><section className="expense"><span>LIFETIME EXPENDITURE</span><b>{money(sum(all))}</b><small>{s.purchases.length} purchases · refunds included</small></section><section className="panel month-stat"><span className="eyebrow">THIS MONTH</span><b>{money(sum(spendingReport(s,{from:today.slice(0,7)+'-01',to:today})))}</b><small>{new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'Europe/London'})}</small></section></div>
   {!s.purchases.length?<section className="panel purchase-welcome"><Receipt size={30}/><h2>Your first purchase starts here</h2><p>Record an aircraft, a spare part or a whole order. Link inventory now or whenever you’re ready.</p><button className="primary" onClick={onAdd}><Plus size={16}/> Add purchase</button></section>:<div><section className="panel"><div className="section-head"><h2>Spending by category</h2></div><div className="category-chart">{groups.map(g=><button key={g.name} onClick={()=>C(g.name)}><span>{g.name}<b>{money(g.value)}</b></span><i style={{width:Math.max(2,Math.abs(g.value)/Math.max(1,...groups.map(g=>Math.abs(g.value)))*100)+'%'}}/></button>)}</div></section></div>}
-  <section className="panel"><h2>Category totals</h2><div style={{overflowX:'auto'}}><table style={{width:'100%'}}><thead><tr><th>Category</th><th>Total</th><th>Refunds</th><th>Net</th></tr></thead><tbody>{groups.map(g=>{const entries=spendingReport(s,{from,to,category:g.name});const gross=entries.filter((e:any)=>!e.refund).reduce((n:number,e:any)=>n+e.value,0);const refunds=Math.abs(entries.filter((e:any)=>e.refund).reduce((n:number,e:any)=>n+e.value,0));return <tr key={g.name}><td><button className="text-button" onClick={()=>C(g.name)}>{g.name}</button></td><td>{money(gross)}</td><td>{money(refunds)}</td><td>{money(g.value)}</td></tr>})}</tbody></table></div></section>
+  {groups.length>0&&<section className="panel category-totals" aria-labelledby="category-totals-heading">
+   <h2 id="category-totals-heading">Category totals</h2>
+   <ul>
+    {groups.map(group=><li key={group.name}>
+     <button type="button" className="text-button" onClick={()=>C(group.name)}>{group.name}</button>
+     <dl>
+      <div><dt>Total</dt><dd>{money(group.gross)}</dd></div>
+      <div><dt>Refunds</dt><dd>{money(group.refunds)}</dd></div>
+      <div className="category-net"><dt>Net spent</dt><dd>{money(group.value)}</dd></div>
+     </dl>
+    </li>)}
+   </ul>
+  </section>}
   <div className="section-head space-top"><h2>{q||cat||air||ret||from||to||min||max?'Purchases':'Recent purchases'}</h2></div>
   <div className="purchase-filters"><label>Search<input placeholder="Item, order or notes…" value={q} onChange={e=>Q(e.target.value)}/></label><label>Spending category<select value={cat} onChange={e=>C(e.target.value)}><option value="">All categories</option>{categoryNames(financialView(s)).map(c=><option key={c}>{c}</option>)}</select></label><label>Retailer<select value={ret} onChange={e=>R(e.target.value)}><option value="">All retailers</option>{Array.from(new Set<string>(s.purchases.map((p:any)=>p.supplier).filter(Boolean))).sort().map(r=><option key={r}>{r}</option>)}</select></label></div>
   <details><summary>Date and price filters</summary><div className="purchase-filters"><label>From<input type="date" value={from} onChange={e=>F(e.target.value)}/></label><label>To<input type="date" value={to} onChange={e=>T(e.target.value)}/></label><label>Minimum price (£)<input type="number" min="0" step=".01" value={min} onChange={e=>Min(e.target.value)}/></label><label>Maximum price (£)<input type="number" min="0" step=".01" value={max} onChange={e=>Max(e.target.value)}/></label></div></details>

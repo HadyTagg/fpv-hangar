@@ -45,3 +45,71 @@
 .inventory-row .item-info .square {
   flex-shrink: 0;
 }
+
+.category-totals { margin-top: 18px; }
+.category-totals ul { list-style: none; padding: 0; margin: 12px 0 0; }
+.category-totals li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.category-totals li:last-child { padding-bottom: 0; }
+.category-totals .text-button {
+  justify-self: start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.category-totals dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  text-align: right;
+}
+.category-totals dt, .purchase-summary dt { color: var(--muted); font-size: 12px; }
+.category-totals dd, .purchase-summary dd {
+  margin: 5px 0 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.category-totals .category-net dd, .purchase-summary .purchase-net dd {
+  color: var(--accent);
+  font-weight: 700;
+}
+.purchase-summary { max-width: 480px; margin-left: auto; }
+.purchase-summary dl { margin: 10px 0 0; }
+.purchase-summary dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 9px 0;
+}
+.purchase-summary dd { margin: 0; text-align: right; }
+.purchase-summary .purchase-refund { border-top: 1px solid var(--line); padding: 12px 0; }
+.purchase-refund dt small { margin-top: 3px; }
+.purchase-summary .refund-categories {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+}
+.refund-categories b { color: var(--text); }
+.purchase-summary .purchase-net {
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+}
+.purchase-summary .purchase-net dt { color: var(--text); font-size: 14px; }
+.purchase-summary .purchase-net dd { font-size: 20px; }
+
+@media (max-width: 760px) {
+  .category-totals li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .category-totals dl { text-align: left; }
+  .category-totals .category-net { text-align: right; }
+}
