@@ -4,7 +4,7 @@ import { getChatGPTUser } from '../../chatgpt-auth';
 import { emptyHangar, upgradeSpending } from '../../../lib/spending.mjs';
 import { apply, validate } from '../../../lib/domain.mjs';
 import { reconcile } from '../../../lib/reconcile.mjs';
-import { cleanInventory } from '../../../lib/inventory-cleanup.mjs';
+import { cleanInventory, splitSeekerPropSet } from '../../../lib/inventory-cleanup.mjs';
 
 export const dynamic = 'force-dynamic';
 const json = (value: unknown, status = 200) =>
@@ -44,7 +44,7 @@ async function row(owner: string) {
  }
  for (let attempt = 0; current && attempt < 4; attempt++) {
   const before = JSON.parse(current.data);
-  const data = upgradeOrganisation(upgradeSpending(cleanInventory(reconcile(before))));
+  const data = splitSeekerPropSet(upgradeOrganisation(upgradeSpending(cleanInventory(reconcile(before)))));
   if (data === before) return { data, revision: current.revision };
   if (!before.inventoryCleanupRevision) delete data.undoId;
   if (await save(owner, current.revision, data, crypto.randomUUID())) {
@@ -95,6 +95,7 @@ export async function POST(request: Request) {
    next.inventoryCleanupRevision = current.data.inventoryCleanupRevision;
   }
 
+  next = splitSeekerPropSet(next);
   if (!await save(owner, revision, next, snapshotId)) {
    return json({ error: 'Concurrent change detected. Reload and try again.' }, 409);
   }
