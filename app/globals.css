@@ -8,3 +8,31 @@
 .toast button:hover{background:#b3d9bf}
 .spending-metrics{display:grid;grid-template-columns:1.5fr 1fr;gap:22px;margin-bottom:24px}.month-stat{display:flex;flex-direction:column;justify-content:center}.month-stat>b{font-size:34px;margin:10px 0}.purchase-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.purchase-filters label{margin:4px 0 12px}.purchase-filters input,.purchase-filters select{font-size:12px}.purchase-welcome{text-align:center;padding:45px 24px}.purchase-welcome h2{font-size:23px;margin-top:15px}.purchase-welcome p{max-width:430px;margin:15px auto 24px;color:var(--muted)}.cost-row,.cost-card p{display:flex;justify-content:space-between;gap:16px}.cost-card b{white-space:nowrap}.cost-card hr{border:0;border-top:1px solid var(--line);margin:16px 0}.inventory-picker{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 12px}.inventory-picker label{min-height:32px}.delete-confirm{margin-top:20px;padding:20px;border:1px solid #85544c;border-radius:12px;background:#2e201e}.delete-confirm h3{margin-top:0}.danger{background:#713c34}.spending-metrics .expense{cursor:default}.purchase-heading h2{margin-top:8px;line-height:1.5}.cost-card{margin-top:20px}
 @media(max-width:760px){.spending-metrics{grid-template-columns:1fr;gap:14px}.month-stat{padding:18px 22px}.month-stat>b{font-size:28px}.purchase-filters{grid-template-columns:1fr 1fr}.purchase-heading{flex-wrap:wrap}.purchase-filters input,.purchase-filters select{font-size:14px}.inventory-picker .check{font-size:12px}.cost-row{font-size:12px}.cost-card p{font-size:12px}}
+
+/* Shared full-aircraft framing for cards and detail profiles. */
+.drone-art.has-photo {
+ width:100%;
+ height:auto;
+ aspect-ratio:4 / 3;
+ min-width:0;
+ padding:clamp(14px,3vw,26px);
+ overflow:hidden;
+ border-radius:12px;
+ background:radial-gradient(ellipse at 50% 45%,#26322e 0%,#18211f 65%,#151c1b 100%);
+}
+.drone-art.has-photo img {
+ display:block;
+ width:100%;
+ height:100%;
+ min-height:0;
+ max-height:100%;
+ object-fit:contain;
+ object-position:center;
+ border-radius:0;
+}
+.profile .drone-art.has-photo {height:auto;aspect-ratio:4 / 3;align-self:start}
+.photo-preview {display:grid;place-items:center;background:#18211f;border-radius:12px;padding:16px;margin:12px 0}
+.photo-preview img {display:block;width:100%;height:220px;object-fit:contain}
+@media(max-width:760px){.profile .drone-art.has-photo{height:auto;aspect-ratio:4 / 3}}
+/* Keep photo and placeholder cards aligned. */
+.aircraft-card .drone-art{height:auto;aspect-ratio:4 / 3;width:100%}
