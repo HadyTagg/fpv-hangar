@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
-import { seed } from '../../../lib/seed.mjs';
+import { emptyHangar, upgradeSpending } from '../../../lib/spending.mjs';
 import { apply, validate } from '../../../lib/domain.mjs';
 import { reconcile } from '../../../lib/reconcile.mjs';
 import { cleanInventory } from '../../../lib/inventory-cleanup.mjs';
@@ -38,12 +38,12 @@ async function row(owner: string) {
  let current = await select.first<{ data: string; revision: number }>();
  if (!current) {
   await db.prepare('INSERT OR IGNORE INTO hangars (owner,data,revision) VALUES (?,?,0)')
-   .bind(owner, JSON.stringify(cleanInventory(seed()))).run();
+   .bind(owner, JSON.stringify(emptyHangar())).run();
   current = await select.first<{ data: string; revision: number }>();
  }
  for (let attempt = 0; current && attempt < 4; attempt++) {
   const before = JSON.parse(current.data);
-  const data = cleanInventory(reconcile(before));
+  const data = upgradeSpending(cleanInventory(reconcile(before)));
   if (data === before) return { data, revision: current.revision };
   if (!before.inventoryCleanupRevision) delete data.undoId;
   if (await save(owner, current.revision, data, crypto.randomUUID())) {
@@ -86,9 +86,9 @@ export async function POST(request: Request) {
    const snapshot = await env.DB!.prepare('SELECT data FROM hangar_revisions WHERE owner=? AND id=?')
     .bind(owner, undoId).first<string>('data');
    if (!snapshot) return json({ error: 'The previous action is unavailable.' }, 409);
-   next = cleanInventory(validate(JSON.parse(snapshot)));
+   next = upgradeSpending(cleanInventory(validate(JSON.parse(snapshot))));
   } else {
-   next = apply(current.data, command);
+   next = upgradeSpending(apply(current.data, command));
    snapshotId = crypto.randomUUID();
    next.undoId = snapshotId;
    next.inventoryCleanupRevision = current.data.inventoryCleanupRevision;
