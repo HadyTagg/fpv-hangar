@@ -45,7 +45,7 @@ async function row(owner: string) {
   const before = JSON.parse(current.data);
   const data = cleanInventory(reconcile(before));
   if (data === before) return { data, revision: current.revision };
-  delete data.undoId;
+  if (!before.inventoryCleanupRevision) delete data.undoId;
   if (await save(owner, current.revision, data, crypto.randomUUID())) {
    return { data, revision: current.revision + 1 };
   }
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
    const snapshot = await env.DB!.prepare('SELECT data FROM hangar_revisions WHERE owner=? AND id=?')
     .bind(owner, undoId).first<string>('data');
    if (!snapshot) return json({ error: 'The previous action is unavailable.' }, 409);
-   next = validate(JSON.parse(snapshot));
+   next = cleanInventory(validate(JSON.parse(snapshot)));
   } else {
    next = apply(current.data, command);
    snapshotId = crypto.randomUUID();
