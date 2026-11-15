@@ -1,3 +1,4 @@
+import {recordStockHistory} from '../../../lib/stock.mjs';
 import {currentRow,readState,saveState,body,verifyAssets} from '../../../lib/storage';
 import {upgradeOrganisation} from '../../../lib/organisation.mjs';
 import { env } from 'cloudflare:workers';
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
     .bind(owner, undoId).first<any>();
    if (!snapshot) return json({ error: 'The previous action is unavailable.' }, 409);
    next = validate(await readState(snapshot));
+   recordStockHistory(current.data,next,{type:'undo'});
   } else {
    next = apply(current.data, command);
    snapshotId = crypto.randomUUID();
