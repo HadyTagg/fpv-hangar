@@ -1,13 +1,14 @@
 'use client';
 import {useState} from 'react';
 import {CategorySelect,AssignmentSelect} from './organisation';
-import {financialView,defaultSpendingCategory,SHARED,UNALLOCATED} from '../lib/organisation.mjs';
+import {financialView,defaultSpendingCategory,categoryNames,SHARED,UNALLOCATED} from '../lib/organisation.mjs';
 import {categoryAmounts,gross,balance} from '../lib/spending.mjs';
 import {categoryBalance,migrationRows} from '../lib/category-spending.mjs';
 import {money} from '../lib/domain.mjs';
 
 export function CategoryAllocation({s,rows,onChange,total,onCreate,busy}:any){
  const [split,Split]=useState(rows.length>1);
+ const unused=categoryNames(financialView(s),{active:true}).find((name:string)=>!rows.some((r:any)=>r.category===name));
  const sum=rows.reduce((n:number,r:any)=>n+r.amount,0);
  return <section className="purchase-line">
  {!split?<CategorySelect s={financialView(s)} value={rows[0]?.category} label="Spending category" onCreate={onCreate} busy={busy} onChange={(category:string)=>onChange([{category,amount:total}])}/>:
@@ -16,7 +17,7 @@ export function CategoryAllocation({s,rows,onChange,total,onCreate,busy}:any){
  <label>Amount (£)<input type="number" min="0" step=".01" required value={row.amount/100} onChange={e=>onChange(rows.map((r:any,i:number)=>i===index?{...r,amount:Math.round(Number(e.target.value)*100)}:r))}/><button type="button" onClick={()=>onChange(rows.filter((_:any,i:number)=>i!==index))}>Remove</button></label>
  </div>)}
  <label className="check"><input type="checkbox" checked={split} onChange={e=>{Split(e.target.checked);if(!e.target.checked)onChange([{category:rows[0]?.category||defaultSpendingCategory(s),amount:total}]);}}/> Split between categories</label>
- {split&&<><button type="button" onClick={()=>onChange([...rows,{category:defaultSpendingCategory(s),amount:Math.max(0,total-sum)}])}>Add category / remainder</button><p role="status">Remaining {money(total-sum)}</p></>}
+ {split&&<><button type="button" disabled={!unused} onClick={()=>onChange([...rows,{category:unused,amount:Math.max(0,total-sum)}])}>Add category / remainder</button><p role="status">Remaining {money(total-sum)}</p></>}
  </section>;
 }
 export function RefundCategories({p,value,onChange}:any){

@@ -15,7 +15,7 @@ const targetLabel=(targets:any[],id:string)=>targets.find(t=>t.id===id)?.name||(
 
 
 
-export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,initialCategory='',initialAircraft='',initialFrom='',initialTo=''}:any){
+export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,onOpenItem,initialCategory='',initialAircraft='',initialFrom='',initialTo=''}:{onOpenItem:(id:string)=>void;[key:string]:any}){
  const [q,Q]=useState(''),[cat,C]=useState(initialCategory),[air,A]=useState(initialAircraft),[ret,R]=useState(''),[from,F]=useState(initialFrom),[to,T]=useState(initialTo),[min,Min]=useState(''),[max,Max]=useState(''),[sort,Sort]=useState('date'),[confirm,Confirm]=useState(false);
  const targets=[...s.aircraft,...(s.projects||[])],today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
  const all=spendingReport(s),events=spendingReport(s,{from,to,category:cat,supplier:ret,min,max});
@@ -29,7 +29,7 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,ini
   <button className="text-button" onClick={()=>onSelect('')}><ArrowLeft size={16}/> All purchases</button>
   <div className="purchase-heading"><div><span className="eyebrow">{purchaseCategory(p)}</span><h2>{p.lines[0].name}</h2><p>{date(p.date)} · {p.supplier||'Retailer not recorded'}{p.reference?' · '+p.reference:''}</p></div><b>{money(net(p))}</b></div>
   {p.lines.map((l:any,j:number)=><div className="row" key={j}><span className="grow"><strong>{l.name}</strong><small>{p.priceMode==='combined'?'Combined price':`${l.qty} × ${money(l.unit)}`}</small>{l.receipt&&<small>Received {l.receipt.qty} {l.receipt.condition} · {s.items.find((i:any)=>i.id===l.receipt.itemId)?.name}</small>}</span><b>{money(l.qty*l.unit)}</b></div>)}
-  <div className="analytics space-top"><section className="panel"><h2>Linked inventory</h2>{linkedItems(p).map((id:string)=><p key={id}>{s.items.find((i:any)=>i.id===id)?.name}</p>)}{!linkedItems(p).length&&<p className="muted">No inventory linked yet. Edit this purchase to connect items at any time.</p>}{p.priceMode==='combined'&&<small>One price covers this purchase. Individual item prices are not assigned.</small>}</section><section className="panel"><h2>Spending categories</h2>{Object.entries(categoryAmounts(p)).map(([name,amount]:any)=><p className="cost-row" key={name}><span>{name}</span><b>{money(amount)}</b></p>)}</section></div>
+  {p.components?.map((c:any)=><div className="row" key={c.lineId}><span>{c.qty} × {c.name}<small>{c.receipt?.condition} received · individual price unknown</small></span></div>)}<div className="analytics space-top"><section className="panel"><h2>Linked inventory</h2>{linkedItems(p).map((id:string)=><button className="row" key={id} onClick={()=>onOpenItem(id)}>{s.items.find((i:any)=>i.id===id)?.name}<ChevronRight size={16}/></button>)}{!linkedItems(p).length&&<p className="muted">No inventory linked yet. Edit this purchase to connect items at any time.</p>}{p.priceMode==='combined'&&<small>One price covers this purchase. Individual item prices are not assigned.</small>}</section><section className="panel"><h2>Spending categories</h2>{Object.entries(categoryAmounts(p)).map(([name,amount]:any)=><p className="cost-row" key={name}><span>{name}</span><b>{money(amount)}</b></p>)}</section></div>
   <section className="panel purchase-summary" aria-labelledby="purchase-summary-heading">
    <h2 id="purchase-summary-heading">Payment summary</h2>
    <dl>

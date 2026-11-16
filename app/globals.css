@@ -128,3 +128,7 @@
 .purchase-summary p { margin: 8px 0; }
 .purchase-choice input[type=radio] { width: 18px; height: 18px; min-width: 18px; margin: 3px 0 0; padding: 0; accent-color: #b4e4c8; }
 .purchase-choice .check > span { min-width: 0; flex: 1; }
+
+.draft-confirm{padding:16px;border:1px solid #8e7b47;border-radius:8px;background:#383322}.item-suggestions{display:grid;gap:5px}.item-suggestions button{text-align:left;justify-content:space-between;min-height:48px}.item-suggestions span{min-width:0}.item-suggestions small{white-space:normal}.purchase-summary{padding:12px;border:1px solid var(--line);border-radius:8px}.inventory-filters>.text-button{align-self:end}.stock-history small{overflow-wrap:anywhere}@media(max-width:760px){.overlay{padding:0;align-items:stretch}.dialog,.dialog.wide{width:100%;max-width:none;max-height:100dvh;height:100dvh;border-radius:0;margin:0;overflow-y:auto}.dialog-head{position:sticky;top:0;background:var(--panel);z-index:5;padding:12px 0}.dialog button{min-height:44px}.dialog input[type=number]{font-size:16px}.inventory-filters>.text-button{grid-column:1/-1}.dialog .save-total{bottom:0;padding-bottom:max(12px,env(safe-area-inset-bottom))}}
+
+.purchase-editor > .text-button { margin-right: 14px; min-height:44px; }

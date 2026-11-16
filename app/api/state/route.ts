@@ -29,7 +29,7 @@ export async function row(owner: string) {
  let current = await select.first<any>();
  if (!current) {
   await db.prepare('INSERT OR IGNORE INTO hangars (owner,data,revision) VALUES (?,?,0)')
-   .bind(owner, JSON.stringify(upgradeOrganisation(emptyHangar()))).run();
+   .bind(owner, JSON.stringify({...upgradeOrganisation(emptyHangar()),categoryWorkflowRevision:1})).run();
   current = await select.first<any>();
  }
  for (let attempt = 0; current && attempt < 4; attempt++) {
