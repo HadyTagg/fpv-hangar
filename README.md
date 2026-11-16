@@ -155,3 +155,11 @@ Verification: 52 domain/backup/stock tests passed, plus TypeScript checking. Iso
 ## Implementation review
 
 See [15 November 2026 review](docs/REVIEW-2026-11-15.md) for verified fixes, coverage, regression checks, performance measurements and deployment limitations.
+
+## Inventory creation with purchase options
+
+Add inventory now offers no purchase, an existing purchase line, or a new purchase in one form. `createInventory` is a single domain command saved through the existing revision-guarded snapshot transaction. Historical links preserve current New/Used counts and do not create receipt metadata. A new purchase derives New and Used receipt lines from the entered quantities and prices; the new inventory starts at zero before those receipts are applied. Both paths undo as a single operation.
+
+Existing purchase selection checks the complete purchase snapshot and selected line identity on the server. Already-received lines and already-linked itemised lines direct users to existing inventory; combined-price bundles retain all prior links and primary return attribution. No schema migration or historical stock replay is required. Duplicate item and purchase identities are rejected, including retries after a lost response. Users can refresh saved data while keeping form values, then review/reselect changed purchases.
+
+Verification for this change: 75 unit/regression tests, TypeScript checking, production build, local API tests for concurrency, duplicate retries, stale selection, failed validation and whole-operation undo. Browser QA exercised all three modes, mixed-condition pricing, historical quantity differences, option switching and cancellation at desktop and in a 412px iframe viewport. Mobile radio sizing was corrected after screenshot inspection. Test records were confined to the isolated preview. Run API checks against a reachable disposable local preview with `FPV_QA_URL=http://127.0.0.1:4173 node tests/inventory-purchase-api.mjs`.

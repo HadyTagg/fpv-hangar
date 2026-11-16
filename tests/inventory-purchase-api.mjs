@@ -1,0 +1,24 @@
+// Uses only disposable local preview records; never accepts a production URL.
+import assert from 'node:assert/strict';
+import {purchaseSnapshot} from '../lib/inventory-purchase.mjs';
+const url=process.env.FPV_QA_URL;if(url!=='http://127.0.0.1:4173')throw Error('Isolated local preview required');
+const get=async()=>{const r=await fetch(url+'/api/state');assert.equal(r.status,200);return r.json();};
+const post=async(revision,command)=>{const r=await fetch(url+'/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,command})});return {status:r.status,...await r.json()};};
+const id=crypto.randomUUID();
+const value={id:'api-item-'+id,name:'API stock '+id,category:'Electronics',available:3,availableUsed:1,compatible:[],assignment:{type:'shared'}};
+const purchase={id:'api-order-'+id,date:'2026-11-16',supplier:'Isolated API QA',newPrice:1000,usedPrice:500,shipping:0,discount:0,categoryAllocations:[{category:'Electronics',amount:2500}]};
+let current=await get();const before=structuredClone(current.data);const command={type:'createInventory',purchaseMode:'new',value,purchase};
+const replies=await Promise.all([post(current.revision,command),post(current.revision,command)]);assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+current=await get();assert.equal(current.data.items.filter(i=>i.id===value.id).length,1);assert.equal(current.data.items.find(i=>i.id===value.id).available,3);assert.equal(current.data.purchases.filter(p=>p.id===purchase.id).length,1);
+assert.equal((await post(current.revision,command)).status,400);console.log('PASS concurrent saves and retry do not duplicate stock or spending');
+assert.equal((await post(current.revision,{type:'undo'})).status,200);current=await get();assert.deepEqual(current.data.items,before.items);assert.deepEqual(current.data.purchases,before.purchases);console.log('PASS complete operation undone atomically');
+const historical={id:'historical-'+id,date:'2026-11-15',supplier:'QA Historical Supplier',reference:'QA-FOUR-MOTORS-'+id,shipping:0,discount:0,lines:[{lineId:'history-line',name:'QA Historical motors '+id,qty:4,unit:1000,category:'Electronics',stockAction:'none'}],priceMode:'itemised',categoryAllocations:[{category:'Electronics',amount:4000}]};
+let r=await post(current.revision,{type:'purchaseV2',value:historical});assert.equal(r.status,200);current=await get();const p=current.data.purchases.find(p=>p.id===historical.id);
+const link={type:'createInventory',purchaseMode:'existing',value,selection:{purchaseId:p.id,lineIndex:0,lineId:p.lines[0].lineId,snapshot:purchaseSnapshot(p)}};
+const staleRevision=current.revision;r=await post(current.revision,{type:'purchaseV2',value:{...p,notes:'Changed by another window'}});assert.equal(r.status,200);current=await get();const unchanged=structuredClone(current.data);
+assert.equal((await post(staleRevision,link)).status,409);assert.equal((await post(current.revision,link)).status,400);assert.deepEqual((await get()).data,unchanged);console.log('PASS revision and purchase snapshot reject stale selection without partial write');
+link.selection.snapshot=purchaseSnapshot(current.data.purchases.find(p=>p.id===historical.id));r=await post(current.revision,link);assert.equal(r.status,200,JSON.stringify(r));current=await get();assert.equal(current.data.items.find(i=>i.id===value.id).available,3);assert.equal(current.data.purchases.find(p=>p.id===historical.id).lines[0].receipt,undefined);
+assert.equal((await post(current.revision,{type:'undo'})).status,200);current=await get();assert.equal(current.data.items.some(i=>i.id===value.id),false);assert.equal(Boolean(current.data.purchases.find(p=>p.id===historical.id).lines[0].itemId),false);console.log('PASS historical linking and undo preserve existing purchase');
+const invalid={...command,value:{...value,id:'invalid-'+id},purchase:{...purchase,id:'invalid-order-'+id,categoryAllocations:[{category:'Electronics',amount:1}]}};
+const snapshot=structuredClone(current);assert.equal((await post(current.revision,invalid)).status,400);assert.deepEqual(await get(),snapshot);console.log('PASS invalid save leaves no orphan item or purchase');
+console.log('ALL INVENTORY PURCHASE API CHECKS PASSED');
