@@ -12,6 +12,6 @@ Verified defects fixed:
 - Switching a received line to New item reused its old receipt identity. The form now assigns a new line identity, allowing the receipt engine to reverse the old receipt and receive the new item atomically, subject to available stock.
 - Invalid stock condition strings fell through to automatic condition handling. Explicit unknown conditions are now rejected.
 
-Validation: 88 tests passing and TypeScript passing, including eight added regression scenarios. Two pre-existing error-message assertions updated because the unified engine and earlier return-capacity validation now reject the same unsafe requests with more precise messages. No production or copied user records were changed during testing.
+Validation: 89 tests passing and TypeScript passing, including nine added regression scenarios. Two pre-existing error-message assertions updated because the unified engine and earlier return-capacity validation now reject the same unsafe requests with more precise messages. No production or copied user records were changed during testing.
 
 Limits: stock is aggregated by item and condition, not serialized or tracked by purchase lot. A receipt reversal checks available stock in the relevant condition; it cannot identify which physically identical unit came from which order. Historical links alone do not establish received quantities or unknown component prices. Manual stock additions are intentional count adjustments and do not infer a purchase or expenditure. No claim of exhaustive proof or physical Android testing for this change.
