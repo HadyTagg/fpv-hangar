@@ -1,0 +1,102 @@
+import {recordStockHistory} from '../../../lib/stock.mjs';
+import {readState,saveState,body} from '../../../lib/storage';
+import {upgradeOrganisation} from '../../../lib/organisation.mjs';
+import { env } from 'cloudflare:workers';
+import { getChatGPTUser } from '../../chatgpt-auth';
+import { emptyHangar, upgradeSpending } from '../../../lib/spending.mjs';
+import { apply, validate } from '../../../lib/domain.mjs';
+import { reconcile } from '../../../lib/reconcile.mjs';
+import { cleanInventory, splitSeekerPropSet } from '../../../lib/inventory-cleanup.mjs';
+
+export const dynamic = 'force-dynamic';
+export const json = (value: unknown, status = 200) =>
+ Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
+
+export async function identity() {
+ return await getChatGPTUser() || (import.meta.env.DEV ? { userId: 'local-qa' } : null);
+}
+
+function stateResponse(state: any, revision: number) {
+ const { undoId, ...data } = state;
+ return json({ data, revision, canUndo: Boolean(undoId) });
+}
+
+async function save(owner:string,revision:number,state:any,snapshotId?:string){return saveState(owner,revision,state,{snapshotId});}
+
+export async function row(owner: string) {
+ const db = env.DB!;
+ const select = db.prepare('SELECT * FROM hangars WHERE owner=?').bind(owner);
+ let current = await select.first<any>();
+ if (!current) {
+  await db.prepare('INSERT OR IGNORE INTO hangars (owner,data,revision) VALUES (?,?,0)')
+   .bind(owner, JSON.stringify({...upgradeOrganisation(emptyHangar()),categoryWorkflowRevision:1})).run();
+  current = await select.first<any>();
+ }
+ for (let attempt = 0; current && attempt < 4; attempt++) {
+  const before = await readState(current);
+  if(current.preserve_data)return {data:before,revision:current.revision};
+  const data = splitSeekerPropSet(upgradeOrganisation(upgradeSpending(cleanInventory(reconcile(before)))));
+  if (data === before) return { data, revision: current.revision };
+  if (!before.inventoryCleanupRevision) delete data.undoId;
+  if (await save(owner, current.revision, data, crypto.randomUUID())) {
+   return { data, revision: current.revision + 1 };
+  }
+  current = await select.first<any>();
+ }
+ throw Error('Your hangar changed while opening. Reload to try again.');
+}
+
+export async function GET() {
+ const user = await identity();
+ if (!user) return json({ error: 'Sign in to open your hangar' }, 401);
+ try {
+  const { data, revision } = await row(user.userId);
+  return stateResponse(data, revision);
+ } catch (error) {
+  return json({error:error instanceof Error?error.message:'Unable to load your hangar. Please retry.'},503);
+ }
+}
+
+export async function POST(request: Request) {
+ const user = await identity();
+ if (!user) return json({ error: 'Sign in required' }, 401);
+ const origin = request.headers.get('origin');
+ if (origin && new URL(origin).host !== new URL(request.url).host) {
+  return json({ error: 'Invalid origin' }, 403);
+ }
+ try {
+  const raw = await body(request,2000000);
+  
+  const { revision, command } = JSON.parse(raw);
+  const owner = user.userId;
+  const current = await row(owner);
+  if (revision !== current.revision) {
+   return json({ error: 'Another window changed your hangar. Reload before saving.' }, 409);
+  }
+
+  if(command.type==='restore')return json({error:'Use Settings → Restore backup for a validated, recoverable restoration.'},400);
+  let next;
+  let snapshotId;
+  if (command.type === 'undo') {
+   const undoId = current.data.undoId;
+   if (!undoId) return json({ error: 'There is no action to undo.' }, 400);
+   const snapshot = await env.DB!.prepare('SELECT * FROM hangar_revisions WHERE owner=? AND id=?')
+    .bind(owner, undoId).first<any>();
+   if (!snapshot) return json({ error: 'The previous action is unavailable.' }, 409);
+   next = validate(await readState(snapshot));
+   recordStockHistory(current.data,next,{type:'undo'});
+  } else {
+   next = apply(current.data, command);
+   snapshotId = crypto.randomUUID();
+   next.undoId = snapshotId;
+   next.inventoryCleanupRevision = current.data.inventoryCleanupRevision;
+  }
+
+  if (!await save(owner, revision, next, snapshotId)) {
+   return json({ error: 'Concurrent change detected. Reload and try again.' }, 409);
+  }
+  return stateResponse(next, revision + 1);
+ } catch (error) {
+  return json({ error: error instanceof Error ? error.message : 'Unable to save' }, 400);
+ }
+}
