@@ -1,0 +1,19 @@
+// Disposable LOCAL fixtures only. Never accepts a hosted URL.
+import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';
+const url='http://127.0.0.1:4173',tag=crypto.randomUUID();
+const get=async()=>{const r=await fetch(url+'/api/state');assert.equal(r.status,200);return r.json();};
+const post=async(command,operationId=crypto.randomUUID(),revision)=>{revision??=(await get()).revision;const r=await fetch(url+'/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,command,operationId})});return {status:r.status,...await r.json()};};
+const sql=command=>execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','d1','execute','site-creator-d1','--local','--config','.sites-runtime/qa.json','--persist-to','.wrangler/state','--command',command],{stdio:'pipe'});
+const item={id:'qa-'+tag,name:'Concurrency QA '+tag,category:'Electronics',available:0,availableUsed:0,installed:{},consumed:0,removed:0,compatible:[],assignment:{type:'shared'}};
+assert.equal((await post({type:'item',value:item,editGuard:{intent:'create'}})).status,200);
+const stock={type:'stock',id:item.id,action:'add',qty:3,condition:'New'},op=crypto.randomUUID(),before=await get();
+const replies=await Promise.all([post(stock,op,before.revision),post(stock,op,before.revision)]);assert.deepEqual(replies.map(x=>x.status),[200,200]);let current=await get();assert.equal(current.data.items.find(i=>i.id===item.id).available,3);assert.equal(current.data.stockHistory.filter(h=>h.itemId===item.id).length,1);
+const replay=await post(stock,op,current.revision);assert.equal(replay.revision,current.revision);assert.equal((await post({...stock,qty:4},op)).status,400);console.log('PASS real concurrent duplicate and lost-response replay, one stock/history change');
+const failId=crypto.randomUUID();sql(`CREATE TRIGGER qa_fail_operation BEFORE INSERT ON hangar_operations WHEN NEW.id='${failId}' BEGIN SELECT RAISE(ABORT,'QA persistence failure'); END;`);
+try{const failed=await post(stock,failId);assert.equal(failed.status,400);assert.equal((await get()).revision,current.revision);}finally{sql('DROP TRIGGER qa_fail_operation');}
+assert.equal((await post(stock,failId)).status,200);assert.equal((await get()).data.items.find(i=>i.id===item.id).available,6);console.log('PASS real failed transactional write and safe retry');
+const p={id:'purchase-'+tag,date:'2026-11-16',supplier:tag,shipping:0,discount:0,priceMode:'itemised',categoryAllocations:[{category:'Electronics',amount:2000}],lines:[{lineId:'l',name:'QA motors '+tag,category:'Electronics',qty:2,unit:1000,itemId:item.id,stockAction:'receive',stockCondition:'New'}],refunds:[]};
+assert.equal((await post({type:'purchaseV2',value:p,editGuard:{intent:'create'}})).status,200);current=await get();const original=current.data.purchases.find(x=>x.id===p.id),editGuard={intent:'edit',original};const updated=structuredClone(original);updated.lines[0].qty=4;updated.categoryAllocations[0].amount=4000;
+assert.equal((await post({type:'purchaseV2',value:updated,editGuard})).status,200);const stale=await post({type:'purchaseV2',value:{...original,notes:'stale'},editGuard});assert.equal(stale.status,400);assert.match(stale.error,/changed/);assert.equal((await get()).data.items.find(x=>x.id===item.id).available,10);
+current=await get();assert.equal((await post({type:'deletePurchase',id:p.id,editGuard:{intent:'edit',original:current.data.purchases.find(x=>x.id===p.id)}})).status,200);const deleted=await post({type:'purchaseV2',value:original,editGuard});assert.match(deleted.error,/deleted/);assert.equal((await get()).data.items.find(x=>x.id===item.id).available,6);console.log('PASS stale edit after refresh and deleted purchase cannot recreate stock');
+console.log('ALL LOCAL CONCURRENCY API CHECKS PASSED');

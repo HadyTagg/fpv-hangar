@@ -1,4 +1,8 @@
 'use client';
+import {receiptLines} from '../lib/stock.mjs';
+import {changePreview} from '../lib/change-preview.mjs';
+import {ChangePreview} from './change-preview';
+
 import {refundShares} from '../lib/category-spending.mjs';
 import {CategoryAllocation} from './category-allocation';
 import {CategorySelect,AssignmentSelect} from './organisation';
@@ -47,7 +51,7 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,onO
    </dl>
   </section><p className="pre">{p.notes}</p>
   <div className="buttons"><button onClick={()=>onEdit(p)}>Edit purchase</button><button onClick={()=>onRefund(p)}>Refund / return</button><button onClick={()=>Confirm(true)}>Delete purchase</button></div>
-  {confirm&&<div className="delete-confirm"><h3>Delete this purchase?</h3><p>This removes {money(net(p))} from spending and removes its refund records. {p.lines.some((l:any)=>l.receipt)?'Its recorded stock receipts will be reversed only if the units remain available in the received condition. Purchases with returned stock cannot be deleted this way.':'Existing inventory quantities stay as they are.'} Stock history is retained. You can undo this action.</p><div className="buttons"><button onClick={()=>Confirm(false)}>Keep purchase</button><button className="danger" onClick={()=>onDelete(p)}>Delete purchase</button></div></div>}
+  {confirm&&<div className="delete-confirm"><h3>Delete this purchase?</h3><p>This removes {money(net(p))} from spending and removes its refund records. {receiptLines(p).some((l:any)=>l.receipt)?'Its recorded stock receipts will be reversed only if the units remain available in the received condition. Purchases with returned stock cannot be deleted this way.':'Existing inventory quantities stay as they are.'} Stock history is retained. You can undo this action.</p><ChangePreview state={s} command={{type:'deletePurchase',id:p.id}}/><div className="buttons"><button onClick={()=>Confirm(false)}>Keep purchase</button><button className="danger" disabled={!!changePreview(s,{type:'deletePurchase',id:p.id}).error} onClick={()=>onDelete(p)}>Delete purchase</button></div></div>}
  </>;
  const groups=categoryNames(financialView(s)).flatMap(name=>{
   const entries=spendingReport(s,{from,to,category:name});

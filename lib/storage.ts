@@ -17,6 +17,7 @@ export async function saveState(owner:string,revision:number,state:any,options:a
  const current=await currentRow(owner);if(!current||current.revision!==revision)return false;
  const statements=[db().prepare('INSERT INTO hangar_revisions(id,owner,data,created,object_key,kind,summary) SELECT ?,owner,data,?,object_key,?,? FROM hangars WHERE owner=? AND revision=?').bind(snapshotId,created,options.kind||'save',options.beforeSummary?JSON.stringify(options.beforeSummary):null,owner,revision)];
  if(options.restoreId)statements.push(db().prepare('INSERT INTO hangar_restores(id,owner,digest,revision,recovery_id) SELECT ?,owner,?,?,? FROM hangars WHERE owner=? AND revision=?').bind(options.restoreId,options.digest,revision+1,snapshotId,owner,revision));
+ if(options.operation)statements.push(db().prepare('INSERT INTO hangar_operations(owner,id,digest,revision) SELECT owner,?,?,revision+1 FROM hangars WHERE owner=? AND revision=?').bind(options.operation.id,options.operation.digest,owner,revision));
  statements.push(db().prepare('UPDATE hangars SET data=?,object_key=?,revision=revision+1,preserve_data=? WHERE owner=? AND revision=?').bind('{}',key,options.preserve??current.preserve_data,owner,revision));
  const results=await db().batch(statements);return results.at(-1)!.meta.changes>0;
 }
