@@ -134,3 +134,5 @@
 .purchase-editor > .text-button { margin-right: 14px; min-height:44px; }
 
 .change-preview{border:1px solid #3a5145;background:#14221b;border-radius:12px;padding:16px;margin:16px 0;overflow-wrap:anywhere}.preview-item{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid #304037}.change-preview small{color:#a7b5ad}.preview-spend{font-weight:600;margin:12px 0 6px}
+
+.inventory-item-main{flex:1;min-width:0}.inventory-item-main>.item-info{width:100%}.installed-aircraft{margin:6px 0 0 48px}.installed-aircraft>small{color:var(--muted);font-size:11px}.installed-aircraft>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}.installed-aircraft button{min-height:44px;max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:6px 10px;border:1px solid #3d594b;border-radius:9px;background:#1a2d23;color:#bce7cf;font-size:12px}
