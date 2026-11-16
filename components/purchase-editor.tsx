@@ -1,4 +1,5 @@
 'use client';
+import {updatePurchaseDraft} from '../lib/purchase-draft.mjs';
 import {useState} from 'react';
 import {CategoryAllocation} from './category-allocation';
 import {CategorySelect} from './organisation';
@@ -10,7 +11,7 @@ const blank=()=>({lineId:crypto.randomUUID(),name:'',qty:1,unit:0,category:'Othe
 export function PurchaseEditor({s,value,onDraft,onSave,busy,onCreateCategory,onCreateItemType}:any){
  const [advanced,Advanced]=useState(false),[confirmed,Confirmed]=useState<string[]>([]),[review,Review]=useState(false);
  const p={...value,categoryAllocations:value.categoryAllocations||Object.entries(categoryAmounts(value)).map(([category,amount])=>({category,amount}))};
- const update=(next:any)=>{if(next.categoryAllocations.length===1)next.categoryAllocations=[{...next.categoryAllocations[0],amount:total(next)}];Confirmed([]);Review(false);onDraft(next);};
+ const update=(next:any)=>{next=updatePurchaseDraft(p,next);Confirmed([]);Review(false);onDraft(next);};
  const set=(k:string,v:any)=>update({...p,[k]:v});
  const rows=p.priceMode==='combined'?p.components||[]:p.lines;
  const setRows=(rows:any[])=>set(p.priceMode==='combined'?'components':'lines',rows);

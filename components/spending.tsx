@@ -15,7 +15,7 @@ const targetLabel=(targets:any[],id:string)=>targets.find(t=>t.id===id)?.name||(
 
 
 
-export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,onOpenItem,initialCategory='',initialAircraft='',initialFrom='',initialTo=''}:any){
+export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,onOpenItem,initialCategory='',initialAircraft='',initialFrom='',initialTo=''}:{onOpenItem:(id:string)=>void;[key:string]:any}){
  const [q,Q]=useState(''),[cat,C]=useState(initialCategory),[air,A]=useState(initialAircraft),[ret,R]=useState(''),[from,F]=useState(initialFrom),[to,T]=useState(initialTo),[min,Min]=useState(''),[max,Max]=useState(''),[sort,Sort]=useState('date'),[confirm,Confirm]=useState(false);
  const targets=[...s.aircraft,...(s.projects||[])],today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
  const all=spendingReport(s),events=spendingReport(s,{from,to,category:cat,supplier:ret,min,max});
