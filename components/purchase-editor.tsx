@@ -1,5 +1,6 @@
 'use client';
 import {updatePurchaseDraft} from '../lib/purchase-draft.mjs';
+import {ChangePreview} from './change-preview';
 import {useState} from 'react';
 import {CategoryAllocation} from './category-allocation';
 import {CategorySelect} from './organisation';
@@ -42,7 +43,7 @@ export function PurchaseEditor({s,value,onDraft,onSave,busy,onCreateCategory,onC
  {!existing&&p.priceMode!=='combined'&&rows.length===1&&['create','receive'].includes(mode(rows[0]))&&<button type="button" className="text-button" onClick={()=>{const l=rows[0];const {unit,...component}=l;update({...p,priceMode:'combined',lines:[{lineId:crypto.randomUUID(),name:l.name||'Bundle',qty:1,unit:l.unit*l.qty,category:l.category,stockAction:'none'}],components:l.name?[component]:[]});}}>Use one bundle price</button>}
  <CategoryAllocation s={s} rows={p.categoryAllocations} total={total(p)} onChange={(v:any)=>set('categoryAllocations',v)} onCreate={onCreateCategory} busy={busy}/>
  <details open={advanced} onToggle={e=>Advanced(e.currentTarget.open)}><summary>Date, supplier, delivery and notes</summary><div className="two"><label>Purchase date<input type="date" value={p.date} onChange={e=>set('date',e.target.value)}/></label><label>Supplier<input value={p.supplier} onChange={e=>set('supplier',e.target.value)}/></label></div><div className="two">{['shipping','discount'].map(key=><label key={key}>{key==='shipping'?'Delivery':'Discount'} (£)<input inputMode="decimal" type="number" min="0" step=".01" value={p[key]/100} onChange={e=>set(key,Math.round(Number(e.target.value)*100))}/></label>)}</div><label>Order reference<input value={p.reference||''} onChange={e=>set('reference',e.target.value)}/></label><label>Notes<textarea value={p.notes||''} onChange={e=>set('notes',e.target.value)}/></label></details>
- <p className="footnote">{existing?'Corrections apply only the difference from the saved receipts.':'On save:'} {received.length?received.map((l:any)=>`${l.qty} ${l.stockCondition||l.receipt?.condition||'New'} × ${mode(l)==='receive'?(s.items.find((i:any)=>i.id===l.itemId)?.name||'select an existing item'):l.name||'item'}`).join('; '):'No stock received.'}</p>
+ <ChangePreview state={s} command={{type:'purchaseV2',value:p}}/>
  {review&&<section className="error" role="alert"><strong>Possible duplicate order</strong>{duplicates.map((d:any)=><p key={d.id}>{d.date} · {d.supplier||'No supplier'} · {d.lines[0].name} · {money(total(d))}</p>)}<label className="check"><input type="checkbox" checked={duplicates.every((d:any)=>confirmed.includes(d.id))} onChange={e=>Confirmed(e.target.checked?duplicates.map((d:any)=>d.id):[])}/> I checked these records. This is a separate purchase.</label></section>}
  <div className="save-total"><span>Purchase total<b>{money(total(p))}</b></span><button className="primary" disabled={busy||rows.some((l:any)=>mode(l)==='receive'&&!s.items.some((i:any)=>i.id===l.itemId))||p.categoryAllocations.reduce((n:number,r:any)=>n+r.amount,0)!==total(p)}>{busy?'Saving…':'Save purchase'}</button></div>
  </form>;
