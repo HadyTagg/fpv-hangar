@@ -1,4 +1,5 @@
 'use client';
+import {sortOptions} from '../lib/option-order';
 import {useState} from 'react';
 import {CategorySelect,AssignmentSelect} from './organisation';
 import {financialView,defaultSpendingCategory,categoryNames,SHARED,UNALLOCATED} from '../lib/organisation.mjs';
@@ -38,14 +39,14 @@ export function MigrationReview({s,onConfirm,busy}:any){
  const affected=s.projects.filter((p:any)=>s.items.some((i:any)=>i.assignment?.type==='project'&&i.assignment.id===p.id));
  const ready=s.purchases.every((p:any)=>choices[p.id]&&Object.values(choices[p.id].mapping).every((name:any)=>name.trim()))&&affected.every((p:any)=>reservations[p.id]);
  return <section><p>Review each purchase and choose which existing classification to use. Category names can be edited here, including new custom names.</p>
- <datalist id="migration-categories">{s.spendingCategoryCatalog.map((c:any)=><option key={c.id} value={c.name}/>)}</datalist>
+ <datalist id="migration-categories">{sortOptions(s.spendingCategoryCatalog, (c:any)=>c.name).map((c:any)=><option key={c.id} value={c.name}/>)}</datalist>
  {s.purchases.map((p:any)=><section className="purchase-line" key={p.id}><h3>{p.lines[0].name}</h3><p>{money(gross(p))} total · {money(balance(p))} after refunds</p>
  <small>Existing categories {Object.entries(categoryAmounts(p)).map(([name,amount]:any)=>name+' '+money(amount)).join(' · ')}</small>
  <small className="space-top">Existing cost assignments {migrationRows(p,'assignments').map((row:any)=>([...s.aircraft,...s.projects].find((a:any)=>a.id===row.key)?.name||(row.key===SHARED?'Shared / General':'Unallocated'))+' '+money(row.amount)).join(' · ')}</small>
- <label>Classification to retain<select value={choices[p.id]?.source||''} onChange={e=>setChoice(p.id,sourceChoice(p,e.target.value))}><option value="" disabled>Choose after reviewing both classifications</option><option value="categories">Existing spending categories</option><option value="assignments">Existing aircraft / project cost assignments</option></select></label>
+ <label>Classification to retain<select value={choices[p.id]?.source||''} onChange={e=>setChoice(p.id,sourceChoice(p,e.target.value))}><option value="" disabled>Choose after reviewing both classifications</option><option value="assignments">Existing aircraft / project cost assignments</option><option value="categories">Existing spending categories</option></select></label>
  {choices[p.id]&&migrationRows(p,choices[p.id].source).map((row:any)=><label key={row.key}>{money(row.amount)} → Spending category<input required maxLength={80} list="migration-categories" value={choices[p.id].mapping[row.key]} onChange={e=>setChoice(p.id,{...choices[p.id],mapping:{...choices[p.id].mapping,[row.key]:e.target.value}})}/></label>)}
  </section>)}
- {affected.map((p:any)=><section key={p.id}><h3>{p.name} · inventory reservations</h3><p>{s.items.filter((i:any)=>i.assignment?.id===p.id).length} inventory items</p><label>Move reservations to<select value={reservations[p.id]||''} onChange={e=>{Reservations({...reservations,[p.id]:e.target.value});Confirmed(false)}}><option value="" disabled>Choose destination</option><option value={SHARED}>General use</option><option value={UNALLOCATED}>Unallocated</option>{s.aircraft.map((a:any)=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label></section>)}
+ {affected.map((p:any)=><section key={p.id}><h3>{p.name} · inventory reservations</h3><p>{s.items.filter((i:any)=>i.assignment?.id===p.id).length} inventory items</p><label>Move reservations to<select value={reservations[p.id]||''} onChange={e=>{Reservations({...reservations,[p.id]:e.target.value});Confirmed(false)}}><option value="" disabled>Choose destination</option><option value={SHARED}>General use</option><option value={UNALLOCATED}>Unallocated</option>{sortOptions(s.aircraft, (a:any)=>a.name).map((a:any)=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label></section>)}
  <h3>Proposed category totals</h3>{Object.entries(preview).map(([name,amount]:any)=><p className="cost-row" key={name}><span>{name}</span><b>{money(amount)}</b></p>)}<div className="totals"><p>Before · total / net <b>{money(total)} / {money(net)}</b></p><p>After · total / net <b>{money(total)} / {money(net)}</b></p></div>
  <p>The original records are retained in your backup data. Refunds will be distributed across the chosen category balances.</p>
  <label className="check"><input type="checkbox" disabled={!ready} checked={confirmed} onChange={e=>Confirmed(e.target.checked)}/> I have reviewed these mappings and confirm the migration.</label>
