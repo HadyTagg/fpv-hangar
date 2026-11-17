@@ -1,3 +1,6 @@
+import {canonical,checkEdit} from '../../../lib/edit-guard.mjs';
+import {commitOperation} from '../../../lib/operation.mjs';
+import {sha} from '../../../lib/backup.mjs';
 import {recordStockHistory} from '../../../lib/stock.mjs';
 import {readState,saveState,body} from '../../../lib/storage';
 import {upgradeOrganisation} from '../../../lib/organisation.mjs';
@@ -67,35 +70,27 @@ export async function POST(request: Request) {
  try {
   const raw = await body(request,2000000);
   
-  const { revision, command } = JSON.parse(raw);
+  const { revision, command, operationId } = JSON.parse(raw);
   const owner = user.userId;
-  const current = await row(owner);
-  if (revision !== current.revision) {
-   return json({ error: 'Another window changed your hangar. Reload before saving.' }, 409);
-  }
-
-  if(command.type==='restore')return json({error:'Use Settings → Restore backup for a validated, recoverable restoration.'},400);
-  let next;
-  let snapshotId;
-  if (command.type === 'undo') {
-   const undoId = current.data.undoId;
-   if (!undoId) return json({ error: 'There is no action to undo.' }, 400);
-   const snapshot = await env.DB!.prepare('SELECT * FROM hangar_revisions WHERE owner=? AND id=?')
-    .bind(owner, undoId).first<any>();
-   if (!snapshot) return json({ error: 'The previous action is unavailable.' }, 409);
-   next = validate(await readState(snapshot));
-   recordStockHistory(current.data,next,{type:'undo'});
-  } else {
-   next = apply(current.data, command);
-   snapshotId = crypto.randomUUID();
-   next.undoId = snapshotId;
-   next.inventoryCleanupRevision = current.data.inventoryCleanupRevision;
-  }
-
-  if (!await save(owner, revision, next, snapshotId)) {
-   return json({ error: 'Concurrent change detected. Reload and try again.' }, 409);
-  }
-  return stateResponse(next, revision + 1);
+  if(typeof operationId!=='string'||!operationId.match(/^[a-zA-Z0-9-]{16,100}$/))return json({error:'Reload the app before saving: a stable operation ID is required.'},400);
+  if(command.type==='restore')return json({error:'Use Settings → Restore backup.'},400);
+  const result=await commitOperation({id:operationId,digest:await sha(canonical(command)),revision,
+   lookup:async(id:string)=>env.DB!.prepare('SELECT digest FROM hangar_operations WHERE owner=? AND id=?').bind(owner,id).first(),
+   read:()=>row(owner),
+   execute:async(data:any)=>{
+    checkEdit(data,command,true);
+    let next,snapshotId;
+    if(command.type==='undo'){
+     if(!data.undoId)throw Error('There is no action to undo.');
+     const snapshot=await env.DB!.prepare('SELECT * FROM hangar_revisions WHERE owner=? AND id=?').bind(owner,data.undoId).first<any>();
+     if(!snapshot)throw Error('The previous action is unavailable.');
+     next=validate(await readState(snapshot));recordStockHistory(data,next,{type:'undo'});
+    }else{next=apply(data,command);snapshotId=crypto.randomUUID();next.undoId=snapshotId;next.inventoryCleanupRevision=data.inventoryCleanupRevision;}
+    return {data:next,snapshotId};
+   },
+   save:(revision:number,prepared:any,operation:any)=>saveState(owner,revision,prepared.data,{snapshotId:prepared.snapshotId,operation})
+  });
+  return stateResponse(result.data,result.revision);
  } catch (error) {
   return json({ error: error instanceof Error ? error.message : 'Unable to save' }, 400);
  }

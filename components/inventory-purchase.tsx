@@ -21,7 +21,7 @@ export function InventoryPurchase({s,value,onChange,busy,onRefresh,onOpenItem,on
  const results=s.purchases.filter((p:any)=>[p.date,p.date?.split('-').reverse().join('/'),p.supplier,p.reference,...p.lines.map((l:any)=>l.name)].join(' ').toLowerCase().includes(query.trim().toLowerCase())).slice().sort((a:any,b:any)=>b.date.localeCompare(a.date));
  const price=(label:string,key:string)=><label>{label}<input required type="number" min="0.01" step=".01" inputMode="decimal" value={draft[key]/100||''} onChange={e=>changeDraft({[key]:Math.round(Number(e.target.value)*100)})}/></label>;
  return <section className="inventory-purchase">
- <label>Purchase option<select aria-label="Purchase option" disabled={busy} value={mode} onChange={e=>chooseMode(e.target.value)}><option value="none">No purchase link</option><option value="existing">Link an existing purchase</option></select></label>
+ <label>Purchase option<select aria-label="Purchase option" disabled={busy} value={mode} onChange={e=>chooseMode(e.target.value)}><option value="existing">Link an existing purchase</option><option value="none">No purchase link</option></select></label>
  {mode==='existing'&&<>
  <p className="footnote">Links purchase history only. Stock will use the quantities entered above.</p>
  <label>Search purchases<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Item, supplier, date or order reference…"/></label>
