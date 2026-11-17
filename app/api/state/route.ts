@@ -19,9 +19,9 @@ export async function identity() {
  return await getChatGPTUser() || (import.meta.env.DEV ? { userId: 'local-qa' } : null);
 }
 
-function stateResponse(state: any, revision: number) {
+function stateResponse(state: any, revision: number, replayed=false) {
  const { undoId, ...data } = state;
- return json({ data, revision, canUndo: Boolean(undoId) });
+ return json({ data, revision, replayed, canUndo: Boolean(undoId) });
 }
 
 async function save(owner:string,revision:number,state:any,snapshotId?:string){return saveState(owner,revision,state,{snapshotId});}
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
    },
    save:(revision:number,prepared:any,operation:any)=>saveState(owner,revision,prepared.data,{snapshotId:prepared.snapshotId,operation})
   });
-  return stateResponse(result.data,result.revision);
+  return stateResponse(result.data,result.revision,result.replayed);
  } catch (error) {
   return json({ error: error instanceof Error ? error.message : 'Unable to save' }, 400);
  }

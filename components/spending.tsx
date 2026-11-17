@@ -8,7 +8,7 @@ import {refundShares} from '../lib/category-spending.mjs';
 import {CategoryAllocation} from './category-allocation';
 import {CategorySelect,AssignmentSelect} from './organisation';
 import {financialView,categoryNames,resolveCategory,SHARED,UNALLOCATED,assignmentFromValue} from '../lib/organisation.mjs';
-import {useState} from 'react';
+import {useLayoutEffect,useRef,useState} from 'react';
 import {Plus,ArrowLeft,ArrowUpRight,Receipt,ChevronRight,X} from 'lucide-react';
 import {money,net,total,categories} from '../lib/domain.mjs';
 import {categoryAmounts,spendingCategories,purposes,purchaseCategory,spendingReport,purchaseTargets,linkedItems,aircraftCosts} from '../lib/spending.mjs';
@@ -28,7 +28,13 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onReverse
  const eventIds=new Set(events.map((e:any)=>e.p.id));
  const purchases=s.purchases.filter((p:any)=>eventIds.has(p.id)&&[p.supplier,p.reference,p.notes,...p.lines.map((l:any)=>l.name)].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a:any,b:any)=>sort==='price-desc'?net(b)-net(a):sort==='price-asc'?net(a)-net(b):sort==='retailer'?(a.supplier||'').localeCompare(b.supplier||''):sort==='category'?purchaseCategory(a).localeCompare(purchaseCategory(b)):sort==='aircraft'?targetName(a).localeCompare(targetName(b)):sort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
  const p=s.purchases.find((p:any)=>p.id===selected);
- const row=(p:any)=><button key={p.id} className="row" onClick={()=>{onSelect(p.id);Confirm(false)}}><span className="square"><Receipt size={18}/></span><span className="grow"><strong>{p.lines[0].name}{p.lines.length>1?` + ${p.lines.length-1} more`:''}</strong><small>{date(p.date)} · {p.supplier||'Retailer not recorded'} · {purchaseCategory(p)}</small></span><b>{money(net(p))}</b><ChevronRight size={16}/></button>;
+ const listPosition=useRef<number|null>(null),filterStart=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  if(selected)window.scrollTo({top:0,behavior:'instant'});
+  else if(listPosition.current!==null){window.scrollTo({top:listPosition.current,behavior:'instant'});listPosition.current=null;}
+ },[selected]);
+ const pickCategory=(name:string)=>{C(name);filterStart.current?.scrollIntoView({block:'start'});};
+ const row=(p:any)=><button key={p.id} className="row" onClick={()=>{listPosition.current=window.scrollY;onSelect(p.id);Confirm(false)}}><span className="square"><Receipt size={18}/></span><span className="grow"><strong>{p.lines[0].name}{p.lines.length>1?` + ${p.lines.length-1} more`:''}</strong><small>{date(p.date)} · {p.supplier||'Retailer not recorded'} · {purchaseCategory(p)}</small></span><b>{money(net(p))}</b><ChevronRight size={16}/></button>;
  const refundAmounts=p ? refundShares(p) : [];
  if(p)return <>
   <button className="text-button" onClick={()=>onSelect('')}><ArrowLeft size={16}/> All purchases</button>
@@ -66,12 +72,18 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onReverse
  }).sort((a,b)=>b.value-a.value);
  return <>
   <div className="spending-metrics"><section className="expense"><span>LIFETIME EXPENDITURE</span><b>{money(sum(all))}</b><small>{s.purchases.length} purchases · refunds included</small></section><section className="panel month-stat"><span className="eyebrow">THIS MONTH</span><b>{money(sum(spendingReport(s,{from:today.slice(0,7)+'-01',to:today})))}</b><small>{new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'Europe/London'})}</small></section></div>
-  {!s.purchases.length?<section className="panel purchase-welcome"><Receipt size={30}/><h2>Your first purchase starts here</h2><p>Record an aircraft, a spare part or a whole order. Link inventory now or whenever you’re ready.</p><button className="primary" onClick={onAdd}><Plus size={16}/> Add purchase</button></section>:<div><section className="panel"><div className="section-head"><h2>Spending by category</h2></div><div className="category-chart">{groups.map(g=><button key={g.name} onClick={()=>C(g.name)}><span>{g.name}<b>{money(g.value)}</b></span><i style={{width:Math.max(2,Math.abs(g.value)/Math.max(1,...groups.map(g=>Math.abs(g.value)))*100)+'%'}}/></button>)}</div></section></div>}
+  <div ref={filterStart} className="section-head space-top"><h2>{q||cat||air||ret||from||to||min||max?'Purchases':'Recent purchases'}</h2></div>
+  <div className="purchase-filters"><label>Search purchases<input placeholder="Item, order or notes…" value={q} onChange={e=>Q(e.target.value)}/></label><label>Spending category<select value={cat} onChange={e=>C(e.target.value)}><option value="">All categories</option>{sortOptions(categoryNames(financialView(s)), name=>name).map(c=><option key={c}>{c}</option>)}</select></label><label>Retailer<select value={ret} onChange={e=>R(e.target.value)}><option value="">All retailers</option>{sortOptions(new Set<string>(s.purchases.map((p:any)=>p.supplier).filter(Boolean)), name=>name).map(r=><option key={r}>{r}</option>)}</select></label></div>
+  <details><summary>Date and price filters</summary><div className="purchase-filters"><label>From<input type="date" value={from} onChange={e=>F(e.target.value)}/></label><label>To<input type="date" value={to} onChange={e=>T(e.target.value)}/></label><label>Minimum price (£)<input type="number" min="0" step=".01" value={min} onChange={e=>Min(e.target.value)}/></label><label>Maximum price (£)<input type="number" min="0" step=".01" value={max} onChange={e=>Max(e.target.value)}/></label></div></details>
+  <div className="section-head"><small>{purchases.length} purchases · {money(sum(events.filter((e:any)=>purchases.includes(e.p))))} in this view</small><select aria-label="Sort purchases" value={sort} onChange={e=>Sort(e.target.value)}><option value="category">Category A–Z</option><option value="price-desc">Highest price</option><option value="price-asc">Lowest price</option><option value="date">Newest first</option><option value="oldest">Oldest first</option><option value="retailer">Retailer A–Z</option></select></div>
+  {purchases.map(row)}{!purchases.length&&s.purchases.length>0&&<p className="empty">No matching purchases. Clear the filters to see more.</p>}<button className="text-button" onClick={()=>{Q('');C('');A('');R('');F('');T('');Min('');Max('')}}>Clear filters</button><p className="footnote">Purchases without dates count towards lifetime expenditure and appear when no date filter is selected.</p>
+  {!s.purchases.length&&<section className="panel purchase-welcome"><Receipt size={30}/><h2>Your first purchase starts here</h2><p>Record an aircraft, a spare part or a whole order. Link inventory now or whenever you’re ready.</p><button className="primary" onClick={onAdd}><Plus size={16}/> Add purchase</button></section>}
+ {s.purchases.length>0&&<details className="panel"><summary>Spending breakdown</summary><section className="panel"><div className="section-head"><h2>Spending by category</h2></div><div className="category-chart">{groups.map(g=><button key={g.name} onClick={()=>pickCategory(g.name)}><span>{g.name}<b>{money(g.value)}</b></span><i style={{width:Math.max(2,Math.abs(g.value)/Math.max(1,...groups.map(g=>Math.abs(g.value)))*100)+'%'}}/></button>)}</div></section>
   {groups.length>0&&<section className="panel category-totals" aria-labelledby="category-totals-heading">
    <h2 id="category-totals-heading">Category totals</h2>
    <ul>
     {groups.map(group=><li key={group.name}>
-     <button type="button" className="text-button" onClick={()=>C(group.name)}>{group.name}</button>
+     <button type="button" className="text-button" onClick={()=>pickCategory(group.name)}>{group.name}</button>
      <dl>
       <div><dt>Total</dt><dd>{money(group.gross)}</dd></div>
       <div><dt>Refunds</dt><dd>{money(group.refunds)}</dd></div>
@@ -79,12 +91,7 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onReverse
      </dl>
     </li>)}
    </ul>
-  </section>}
-  <div className="section-head space-top"><h2>{q||cat||air||ret||from||to||min||max?'Purchases':'Recent purchases'}</h2></div>
-  <div className="purchase-filters"><label>Search<input placeholder="Item, order or notes…" value={q} onChange={e=>Q(e.target.value)}/></label><label>Spending category<select value={cat} onChange={e=>C(e.target.value)}><option value="">All categories</option>{sortOptions(categoryNames(financialView(s)), name=>name).map(c=><option key={c}>{c}</option>)}</select></label><label>Retailer<select value={ret} onChange={e=>R(e.target.value)}><option value="">All retailers</option>{sortOptions(new Set<string>(s.purchases.map((p:any)=>p.supplier).filter(Boolean)), name=>name).map(r=><option key={r}>{r}</option>)}</select></label></div>
-  <details><summary>Date and price filters</summary><div className="purchase-filters"><label>From<input type="date" value={from} onChange={e=>F(e.target.value)}/></label><label>To<input type="date" value={to} onChange={e=>T(e.target.value)}/></label><label>Minimum price (£)<input type="number" min="0" step=".01" value={min} onChange={e=>Min(e.target.value)}/></label><label>Maximum price (£)<input type="number" min="0" step=".01" value={max} onChange={e=>Max(e.target.value)}/></label></div></details>
-  <div className="section-head"><small>{purchases.length} purchases · {money(sum(events.filter((e:any)=>purchases.includes(e.p))))} in this view</small><select aria-label="Sort purchases" value={sort} onChange={e=>Sort(e.target.value)}><option value="category">Category A–Z</option><option value="price-desc">Highest price</option><option value="price-asc">Lowest price</option><option value="date">Newest first</option><option value="oldest">Oldest first</option><option value="retailer">Retailer A–Z</option></select></div>
-  {purchases.map(row)}{!purchases.length&&s.purchases.length>0&&<p className="empty">No matching purchases. Clear the filters to see more.</p>}<button className="text-button" onClick={()=>{Q('');C('');A('');R('');F('');T('');Min('');Max('')}}>Clear filters</button><p className="footnote">Purchases without dates count towards lifetime expenditure and appear when no date filter is selected.</p>
+  </section>}</details>}
  </>;
 }
 
