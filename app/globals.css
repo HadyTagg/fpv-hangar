@@ -143,3 +143,5 @@
 .toast{white-space:normal;width:max-content;max-width:min(94vw,720px);flex-wrap:wrap}
 .toast span{flex:1 1 160px}
 @media(max-width:650px){.toast{bottom:calc(76px + env(safe-area-inset-bottom));padding:10px 12px}.toast button{min-height:44px}.dialog input{scroll-margin-bottom:84px}}
+
+.dialog-fields{min-width:0;margin:0;padding:0;border:0}
