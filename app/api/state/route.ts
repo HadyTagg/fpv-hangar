@@ -7,7 +7,7 @@ import {upgradeOrganisation} from '../../../lib/organisation.mjs';
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { emptyHangar, upgradeSpending } from '../../../lib/spending.mjs';
-import { apply, validate } from '../../../lib/domain.mjs';
+import { apply, validate, readableActivity } from '../../../lib/domain.mjs';
 import { reconcile } from '../../../lib/reconcile.mjs';
 import { cleanInventory, splitSeekerPropSet } from '../../../lib/inventory-cleanup.mjs';
 
@@ -19,9 +19,9 @@ export async function identity() {
  return await getChatGPTUser() || (import.meta.env.DEV ? { userId: 'local-qa' } : null);
 }
 
-function stateResponse(state: any, revision: number, replayed=false) {
+function stateResponse(state: any, revision: number, replayed=false, allowContextUndo=false) {
  const { undoId, ...data } = state;
- return json({ data, revision, replayed, canUndo: Boolean(undoId) });
+ return json({ data, revision, replayed, canUndo: Boolean(undoId), undoTarget:allowContextUndo&&!replayed?undoId||null:null });
 }
 
 async function save(owner:string,revision:number,state:any,snapshotId?:string){return saveState(owner,revision,state,{snapshotId});}
@@ -37,7 +37,7 @@ export async function row(owner: string) {
  }
  for (let attempt = 0; current && attempt < 4; attempt++) {
   const before = await readState(current);
-  if(current.preserve_data)return {data:before,revision:current.revision};
+  if(current.preserve_data||before.activity?.some((entry:any)=>!readableActivity(entry)))return {data:before,revision:current.revision};
   const data = splitSeekerPropSet(upgradeOrganisation(upgradeSpending(cleanInventory(reconcile(before)))));
   if (data === before) return { data, revision: current.revision };
   if (!before.inventoryCleanupRevision) delete data.undoId;
@@ -81,16 +81,17 @@ export async function POST(request: Request) {
     checkEdit(data,command,true);
     let next,snapshotId;
     if(command.type==='undo'){
+     if(command.target!==undefined&&command.target!==data.undoId)throw Error('A later change replaced this undo target. No action was reversed.');
      if(!data.undoId)throw Error('There is no action to undo.');
      const snapshot=await env.DB!.prepare('SELECT * FROM hangar_revisions WHERE owner=? AND id=?').bind(owner,data.undoId).first<any>();
      if(!snapshot)throw Error('The previous action is unavailable.');
      next=validate(await readState(snapshot));recordStockHistory(data,next,{type:'undo'});
-    }else{next=apply(data,command);snapshotId=crypto.randomUUID();next.undoId=snapshotId;next.inventoryCleanupRevision=data.inventoryCleanupRevision;}
+    }else{next=apply(data,command);if(command.type==='stock'&&command.action==='install')next.stockHistory.at(-1).operationId=operationId;snapshotId=crypto.randomUUID();next.undoId=snapshotId;next.inventoryCleanupRevision=data.inventoryCleanupRevision;}
     return {data:next,snapshotId};
    },
    save:(revision:number,prepared:any,operation:any)=>saveState(owner,revision,prepared.data,{snapshotId:prepared.snapshotId,operation})
   });
-  return stateResponse(result.data,result.revision,result.replayed);
+  return stateResponse(result.data,result.revision,result.replayed,command.type!=='undo');
  } catch (error) {
   return json({ error: error instanceof Error ? error.message : 'Unable to save' }, 400);
  }

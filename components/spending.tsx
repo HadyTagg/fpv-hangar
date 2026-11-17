@@ -23,10 +23,11 @@ const targetLabel=(targets:any[],id:string)=>targets.find(t=>t.id===id)?.name||(
 export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onReverse,onAdd,onOpenItem,onLinkInventory,initialCategory='',initialAircraft='',initialFrom='',initialTo=''}:{onOpenItem:(id:string)=>void;onLinkInventory:(p:any)=>void;[key:string]:any}){
  const [q,Q]=useState(''),[cat,C]=useState(initialCategory),[air,A]=useState(initialAircraft),[ret,R]=useState(''),[from,F]=useState(initialFrom),[to,T]=useState(initialTo),[min,Min]=useState(''),[max,Max]=useState(''),[sort,Sort]=useState('date'),[confirm,Confirm]=useState(false);
  const targets=[...s.aircraft,...(s.projects||[])],today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
- const all=spendingReport(s),events=spendingReport(s,{from,to,category:cat,supplier:ret,min,max});
+ const all=spendingReport(s),events=spendingReport(s,{from,to,category:cat,aircraft:air,supplier:ret,min,max});
  const targetName=(p:any)=>Object.keys(purchaseTargets(p)).map(id=>targetLabel(targets,id)).join();
- const eventIds=new Set(events.map((e:any)=>e.p.id));
- const purchases=s.purchases.filter((p:any)=>eventIds.has(p.id)&&[p.supplier,p.reference,p.notes,...p.lines.map((l:any)=>l.name)].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a:any,b:any)=>sort==='price-desc'?net(b)-net(a):sort==='price-asc'?net(a)-net(b):sort==='retailer'?(a.supplier||'').localeCompare(b.supplier||''):sort==='category'?purchaseCategory(a).localeCompare(purchaseCategory(b)):sort==='aircraft'?targetName(a).localeCompare(targetName(b)):sort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+ const byPurchase=new Map<string,typeof events>();
+ for(const event of events){const group=byPurchase.get(event.p.id);if(group)group.push(event);else byPurchase.set(event.p.id,[event]);}
+ const purchases=s.purchases.filter((p:any)=>byPurchase.has(p.id)&&[p.supplier,p.reference,p.notes,...p.lines.map((l:any)=>l.name)].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a:any,b:any)=>sort==='price-desc'?net(b)-net(a):sort==='price-asc'?net(a)-net(b):sort==='retailer'?(a.supplier||'').localeCompare(b.supplier||''):sort==='category'?purchaseCategory(a).localeCompare(purchaseCategory(b)):sort==='aircraft'?targetName(a).localeCompare(targetName(b)):sort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
  const p=s.purchases.find((p:any)=>p.id===selected);
  const listPosition=useRef<number|null>(null),filterStart=useRef<HTMLDivElement>(null);
  useLayoutEffect(()=>{
@@ -34,7 +35,11 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onReverse
   else if(listPosition.current!==null){window.scrollTo({top:listPosition.current,behavior:'instant'});listPosition.current=null;}
  },[selected]);
  const pickCategory=(name:string)=>{C(name);filterStart.current?.scrollIntoView({block:'start'});};
- const row=(p:any)=><button key={p.id} className="row" onClick={()=>{listPosition.current=window.scrollY;onSelect(p.id);Confirm(false)}}><span className="square"><Receipt size={18}/></span><span className="grow"><strong>{p.lines[0].name}{p.lines.length>1?` + ${p.lines.length-1} more`:''}</strong><small>{date(p.date)} · {p.supplier||'Retailer not recorded'} · {purchaseCategory(p)}</small></span><b>{money(net(p))}</b><ChevronRight size={16}/></button>;
+ const filtered=Boolean(from||to||cat||air);
+ const row=(p:any)=>{
+  const contributions=byPurchase.get(p.id)||[];
+  return <button key={p.id} className="row" onClick={()=>{listPosition.current=window.scrollY;onSelect(p.id);Confirm(false)}}><span className="square"><Receipt size={18}/></span><span className="grow"><strong>{p.lines[0].name}{p.lines.length>1?` + ${p.lines.length-1} more`:''}</strong><small>{!filtered&&date(p.date)+' · '}{p.supplier||'Retailer not recorded'} · {purchaseCategory(p)}</small>{filtered&&contributions.map((event:any,index:number)=><small key={index}>{event.refund?(event.value===0?'Refund / return':'Refund'):'Purchase'} · {date(event.date)} · {money(event.value)}</small>)}</span><b>{money(filtered?sum(contributions):net(p))}{filtered&&<small>in this view</small>}</b><ChevronRight size={16}/></button>;
+ };
  const refundAmounts=p ? refundShares(p) : [];
  if(p)return <>
   <button className="text-button" onClick={()=>onSelect('')}><ArrowLeft size={16}/> All purchases</button>
@@ -58,7 +63,7 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onReverse
    </dl>
   </section><p className="pre">{p.notes}</p>
   <div className="buttons"><button onClick={()=>onEdit(p)}>Edit purchase</button><button onClick={()=>onRefund(p)}>Refund / return</button><button onClick={()=>Confirm(true)}>Delete purchase</button></div>
-  {confirm&&<div className="delete-confirm"><h3>Delete this purchase?</h3><p>This removes {money(net(p))} from spending and removes its refund records. {receiptLines(p).some((l:any)=>l.receipt)?'Its recorded stock receipts will be reversed only if the units remain available in the received condition. Purchases with returned stock cannot be deleted this way.':'Existing inventory quantities stay as they are.'} Stock history is retained. You can undo this action.</p><ChangePreview state={s} command={{type:'deletePurchase',id:p.id}}/><div className="buttons"><button onClick={()=>Confirm(false)}>Keep purchase</button><button className="danger" disabled={!!changePreview(s,{type:'deletePurchase',id:p.id}).error} onClick={()=>onDelete(p)}>Delete purchase</button></div></div>}
+  {confirm&&<div className="delete-confirm"><h3>Delete this purchase?</h3>{!changePreview(s,{type:'deletePurchase',id:p.id}).error&&<p>This removes {money(net(p))} from spending and removes its refund records. {receiptLines(p).some((l:any)=>l.receipt)?'Its recorded stock receipts will be reversed only if the units remain available in the received condition. Purchases with returned stock cannot be deleted this way.':'Existing inventory quantities stay as they are.'} Stock history is retained. You can undo this action.</p>}<ChangePreview state={s} command={{type:'deletePurchase',id:p.id}}/><div className="buttons"><button onClick={()=>Confirm(false)}>Keep purchase</button><button className="danger" disabled={!!changePreview(s,{type:'deletePurchase',id:p.id}).error} onClick={()=>onDelete(p)}>Delete purchase</button></div></div>}
  </>;
  const groups=categoryNames(financialView(s)).flatMap(name=>{
   const entries=spendingReport(s,{from,to,category:name});
