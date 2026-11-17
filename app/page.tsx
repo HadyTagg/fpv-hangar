@@ -17,7 +17,7 @@ import {MigrationReview,RefundCategories} from '../components/category-allocatio
 import {CategorySelect,CategoryManager,AssignmentSelect} from '../components/organisation';
 import {financialView,defaultSpendingCategory,categoryNames,categoryKey,assignmentLabel,matchesAssignment} from '../lib/organisation.mjs';
 import {preparePhoto} from '../lib/photo';
-import {useState,useEffect,useRef} from 'react';
+import {useState,useEffect,useLayoutEffect,useRef} from 'react';
 import {Spending,PurchaseForm} from '../components/spending';
 import {spendingReport as report} from '../lib/spending.mjs';
 import {House,Drone,Package,Receipt,Plus,Search,ArrowUpRight,ArrowLeft,ChevronRight,X,MoreHorizontal,Minus,SlidersHorizontal,Check,RotateCcw} from 'lucide-react';
@@ -47,7 +47,10 @@ export default function App(){
 
  async function load(){try{const r=await fetch('/api/state',{cache:'no-store'}),b:any=await r.json();if(!r.ok)throw Error(b.error);S(b.data);R(b.revision);setCanUndo(b.canUndo);const collection=({purchase:'purchases',item:'items',aircraft:'aircraft',links:'purchases',reverse:'purchases'} as any)[modal];const latest=collection?b.data[collection].find((r:any)=>r.id===f.id):null;E(f._draft?.intent==='edit'&&canonical(latest||null)!==canonical(f._draft.original)?'This record changed or was deleted. Your draft is kept. Review the latest record before saving.':'');return true}catch(e:any){E(e.message);return false}}
  useEffect(()=>{load()},[]);useEffect(()=>{if(toast){const id=setTimeout(()=>Toast(''),3500);return()=>clearTimeout(id)}},[toast]);
- function nav(t:string){if(busy)return;T(t);Sel('');Q('');C('');A('');P('all');AssignmentFilter('');ProjectFilter('');Compatibility('');Availability('all');StockCondition('all');InstalledOn('')}
+ useLayoutEffect(()=>{
+  window.scrollTo({top:0,behavior:'instant'});
+ },[tab]);
+ function nav(t:string){if(busy)return;if(t===tab)window.scrollTo({top:0,behavior:'instant'});T(t);Sel('');Q('');C('');A('');P('all');AssignmentFilter('');ProjectFilter('');Compatibility('');Availability('all');StockCondition('all');InstalledOn('')}
  function open(m:string,value:any={}){if(busy)return;DraftNotice('');stash();const draft=drafts.current[draftKey(m,value)];M(m);F(prepareDraft(m,draft?.value||value));ReviewLatest(false);Dirty(!!draft);Closing(false);E('');}
  const field=(k:string,v:any)=>{Dirty(true);F((f:any)=>({...f,[k]:v}));};
  async function mutate(command:any,close=true){
