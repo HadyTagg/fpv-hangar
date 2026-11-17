@@ -15,11 +15,11 @@ export function InventoryPurchase({s,value,onChange,busy,onRefresh,onOpenItem,on
  const selection=value.purchaseSelection,selected=s.purchases.find((p:any)=>p.id===selection?.purchaseId);
  const stale=selection&&(!selected||purchaseSnapshot(selected)!==selection.snapshot);
  const chooseMode=(purchaseMode:string)=>onChange({...value,purchaseMode,purchaseSelection:undefined,purchaseDraft:purchaseMode==='new'?{
-  id:crypto.randomUUID(),date:new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'}),supplier:'',reference:'',notes:'',newPrice:0,usedPrice:0,shipping:0,discount:0,
+  id:crypto.randomUUID(),date:new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'}),supplier:'',reference:'',notes:'',newPrice:null,usedPrice:null,shipping:0,discount:0,
   categoryAllocations:[{category:defaultSpendingCategory(s),amount:0}]
  }:undefined});
  const results=s.purchases.filter((p:any)=>[p.date,p.date?.split('-').reverse().join('/'),p.supplier,p.reference,...p.lines.map((l:any)=>l.name)].join(' ').toLowerCase().includes(query.trim().toLowerCase())).slice().sort((a:any,b:any)=>b.date.localeCompare(a.date));
- const price=(label:string,key:string)=><label>{label}<input required type="number" min="0.01" step=".01" inputMode="decimal" value={draft[key]/100||''} onChange={e=>changeDraft({[key]:Math.round(Number(e.target.value)*100)})}/></label>;
+ const price=(label:string,key:string)=><label>{label}<input required type="number" min="0" step=".01" inputMode="decimal" value={draft[key]==null?'':draft[key]/100} onChange={e=>changeDraft({[key]:e.target.value===''?null:Math.round(Number(e.target.value)*100)})}/></label>;
  return <section className="inventory-purchase">
  <label>Purchase option<select aria-label="Purchase option" disabled={busy} value={mode} onChange={e=>chooseMode(e.target.value)}><option value="existing">Link an existing purchase</option><option value="none">No purchase link</option></select></label>
  {mode==='existing'&&<>
@@ -42,7 +42,7 @@ export function InventoryPurchase({s,value,onChange,busy,onRefresh,onOpenItem,on
  <div className="two"><label>Purchase date<input type="date" value={draft.date} onChange={e=>changeDraft({date:e.target.value})}/></label><label>Supplier<input value={draft.supplier} onChange={e=>changeDraft({supplier:e.target.value})}/></label></div>
  <div className="two">{Number(value.newUnits)>0&&price('New unit price (£)','newPrice')}{Number(value.usedUnits)>0&&price('Used unit price (£)','usedPrice')}</div>
  <CategoryAllocation s={s} rows={rows} total={amount} onChange={(categoryAllocations:any)=>changeDraft({categoryAllocations})} onCreate={onCreateCategory} busy={busy}/>
- <details><summary>Delivery, discount and order details</summary><div className="two">{['shipping','discount'].map(key=><label key={key}>{key==='shipping'?'Delivery (£)':'Discount (£)'}<input type="number" min="0" step=".01" value={draft[key]/100} onChange={e=>changeDraft({[key]:Math.round(Number(e.target.value)*100)})}/></label>)}</div><label>Order reference<input value={draft.reference} onChange={e=>changeDraft({reference:e.target.value})}/></label><label>Purchase notes<textarea value={draft.notes} onChange={e=>changeDraft({notes:e.target.value})}/></label></details>
+ <details><summary>Delivery, discount and order details</summary><div className="two">{['shipping','discount'].map(key=><label key={key}>{key==='shipping'?'Delivery (£)':'Discount (£)'}<input type="number" min="0" step=".01" value={draft[key]/100} onChange={e=>changeDraft({[key]:e.target.value===''?null:Math.round(Number(e.target.value)*100)})}/></label>)}</div><label>Order reference<input value={draft.reference} onChange={e=>changeDraft({reference:e.target.value})}/></label><label>Purchase notes<textarea value={draft.notes} onChange={e=>changeDraft({notes:e.target.value})}/></label></details>
  </>}
  <section className="purchase-summary" aria-label="Inventory save summary" aria-live="polite"><strong>{value.name||'New inventory item'}</strong><p>{Number(value.newUnits)||0} New · {Number(value.usedUnits)||0} Used available</p><p>{mode==='none'?'No purchase linked':mode==='existing'?(selected&&!stale?`Link: ${selected.supplier||'Purchase'} · ${selected.date||'No date'} · ${selected.lines[selection.lineIndex]?.name}`:'Select a purchase line above'):`New purchase: ${draft?.supplier||'Supplier not entered'} · ${draft?.date||'No date'}`}</p><b>New expenditure: {money(mode==='new'?amount:0)}</b></section>
  </section>;

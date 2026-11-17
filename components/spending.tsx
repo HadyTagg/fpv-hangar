@@ -20,7 +20,7 @@ const targetLabel=(targets:any[],id:string)=>targets.find(t=>t.id===id)?.name||(
 
 
 
-export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,onOpenItem,onLinkInventory,initialCategory='',initialAircraft='',initialFrom='',initialTo=''}:{onOpenItem:(id:string)=>void;onLinkInventory:(p:any)=>void;[key:string]:any}){
+export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onReverse,onAdd,onOpenItem,onLinkInventory,initialCategory='',initialAircraft='',initialFrom='',initialTo=''}:{onOpenItem:(id:string)=>void;onLinkInventory:(p:any)=>void;[key:string]:any}){
  const [q,Q]=useState(''),[cat,C]=useState(initialCategory),[air,A]=useState(initialAircraft),[ret,R]=useState(''),[from,F]=useState(initialFrom),[to,T]=useState(initialTo),[min,Min]=useState(''),[max,Max]=useState(''),[sort,Sort]=useState('date'),[confirm,Confirm]=useState(false);
  const targets=[...s.aircraft,...(s.projects||[])],today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
  const all=spendingReport(s),events=spendingReport(s,{from,to,category:cat,supplier:ret,min,max});
@@ -42,11 +42,11 @@ export function Spending({s,selected,onSelect,onEdit,onDelete,onRefund,onAdd,onO
     <div><dt>Discount</dt><dd>{p.discount ? '−' : ''}{money(p.discount)}</dd></div>
     <div><dt>Purchase total</dt><dd>{money(total(p))}</dd></div>
     {p.refunds.map((refund:any,index:number)=><div className="purchase-refund" key={refund.id}>
-     <dt>Refund <small>{date(refund.date)}</small></dt>
+     <dt>{refund.amount?'Refund':'Stock return'} <small>{date(refund.date)}</small></dt>
      <dd>−{money(refund.amount)}</dd>
      <dd className="refund-categories">{Object.entries(refundAmounts[index])
       .filter(([,amount])=>Number(amount)>0)
-      .map(([name,amount])=><span key={name}>{name} <b>{money(amount)}</b></span>)}</dd>
+      .map(([name,amount])=><span key={name}>{name} <b>{money(amount)}</b></span>)}</dd><dd>{Object.entries(refund.returns||{}).filter(([,n])=>Number(n)>0).map(([id,n])=><p key={id}>{String(n)} × {s.items.find((i:any)=>i.id===id)?.name} returned</p>)}<button type="button" onClick={()=>onReverse(p,refund)}>Reverse this {refund.amount?'refund':'return'}</button></dd>
     </div>)}
     <div className="purchase-net"><dt>Net spent</dt><dd>{money(net(p))}</dd></div>
    </dl>
